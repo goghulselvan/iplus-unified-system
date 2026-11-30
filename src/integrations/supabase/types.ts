@@ -8451,6 +8451,21 @@ export type Database = {
           with_feedback: number
         }[]
       }
+      results_award_places: {
+        Args: { p_project_id: string }
+        Returns: { label: string; level: string; scope: string; students: number }[]
+      }
+      results_top_students: {
+        Args: {
+          p_project_id: string; p_level: string; p_scope?: string; p_class_code?: string; p_olympiad_code?: string
+          p_top_n?: number; p_top_percent?: number; p_min_percentage?: number; p_limit?: number; p_offset?: number
+        }
+        Returns: {
+          awards: string; class_code: string; district_name: string; enrollment_id: string; group_size: number
+          olympiad_code: string; percentage: number; rank_in_group: number; registration_number: string
+          school_name: string; state_name: string; student_name: string; total: number; total_count: number
+        }[]
+      }
       results_feedback_status: {
         Args: { p_project_id: string; p_school_id?: string }
         Returns: {

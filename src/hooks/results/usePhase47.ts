@@ -211,7 +211,7 @@ export function useFlagDetail(enrollmentIds: string[] | undefined, enabled: bool
 
 // ---------- awards ----------
 export type AwardLevel = "national" | "state" | "district" | "school";
-export type AwardRuleType = "top_n" | "min_percentage";
+export type AwardRuleType = "top_n" | "top_percent" | "min_percentage";
 
 export interface AwardRule {
   id: string;
@@ -222,13 +222,21 @@ export interface AwardRule {
   class_code: string | null;
   olympiad_code: string | null;
   sort_order: number;
+  /** Also needs at least this score (optional). */
+  min_percentage: number | null;
+  /** Only for groups (class x olympiad at the rule's level) of this many students (optional). */
+  pool_min: number | null;
+  pool_max: number | null;
 }
+export interface BigTie { award: string; level: AwardLevel; classCode: string; olympiad: string; rank: number; students: number; scope: string | null }
 export interface AllotResult {
   awarded: number;
   removedKept: number;
   deleted: number;
   byAward: { award: string; students: number }[];
   manualReview: { schoolId: string; schoolName: string | null; verifiedFlags: number }[];
+  /** More than 10 students on one awarded rank in one group. */
+  bigTies?: BigTie[];
 }
 export interface AwardRow {
   id: string;
@@ -253,10 +261,12 @@ export function useAwardRules(projectId?: string) {
     enabled: !!projectId,
     queryFn: async () => {
       const { data, error } = await table("result_award_rules")
-        .select("id, award_name, level, rule_type, value, class_code, olympiad_code, sort_order")
+        .select("id, award_name, level, rule_type, value, class_code, olympiad_code, sort_order, min_percentage, pool_min, pool_max")
         .eq("project_id", projectId!).order("sort_order").order("created_at");
       if (error) fail(error, "We could not load the award rules. Please refresh.");
-      return ((data ?? []) as Loose[]).map((r) => ({ ...r, value: Number(r.value) })) as AwardRule[];
+      return ((data ?? []) as Loose[]).map((r) => ({
+        ...r, value: Number(r.value), min_percentage: r.min_percentage == null ? null : Number(r.min_percentage),
+      })) as AwardRule[];
     },
   });
 }
@@ -270,6 +280,7 @@ export function useSaveAwardRule(projectId?: string) {
       const row = {
         award_name: r.award_name.trim(), level: r.level, rule_type: r.rule_type, value: r.value,
         class_code: r.class_code || null, olympiad_code: r.olympiad_code || null, sort_order: r.sort_order,
+        min_percentage: r.min_percentage ?? null, pool_min: r.pool_min ?? null, pool_max: r.pool_max ?? null,
       };
       const q = r.id
         ? table("result_award_rules").update(row).eq("id", r.id)
@@ -376,5 +387,53 @@ export async function fetchParticipants(projectId: string, onProgress?: (pct: nu
   return scores.flatMap((r) => {
     const s = students.get(r.enrollment_id);
     return s ? [{ s, school: r.school_id ? schools.get(r.school_id) ?? null : null, classCode: r.class_code as string, olympiad: r.olympiad_code as string }] : [];
+  });
+}
+
+// ---------- top students ----------
+export interface AwardPlace { level: "state" | "district"; scope: string; label: string; students: number }
+
+/** States and districts that have results, for the Top students filters. */
+export function useAwardPlaces(projectId?: string) {
+  return useQuery({
+    queryKey: ["results", "award-places", projectId],
+    enabled: !!projectId,
+    queryFn: async () => ((await rpc<Loose[] | null>("results_award_places", { p_project_id: projectId })) ?? [])
+      .map((r) => ({ level: r.level, scope: r.scope, label: r.label, students: Number(r.students) })) as AwardPlace[],
+  });
+}
+
+export interface TopStudentFilter {
+  level: AwardLevel; scope: string | null; classCode: string | null; olympiad: string | null;
+  topN: number | null; topPercent: number | null; minPercentage: number | null;
+}
+export interface TopStudent {
+  enrollmentId: string; regNumber: string; name: string; schoolName: string | null; classCode: string; olympiad: string;
+  stateName: string | null; districtName: string | null; total: number; percentage: number; rank: number; groupSize: number;
+  awards: string | null;
+}
+
+/** One page of the ranked list for the filter; `total` is the number of matching students. */
+export async function fetchTopStudents(projectId: string, f: TopStudentFilter, offset: number, limit: number): Promise<{ rows: TopStudent[]; total: number }> {
+  const data = (await rpc<Loose[] | null>("results_top_students", {
+    p_project_id: projectId, p_level: f.level, p_scope: f.scope, p_class_code: f.classCode, p_olympiad_code: f.olympiad,
+    p_top_n: f.topN, p_top_percent: f.topPercent, p_min_percentage: f.minPercentage, p_limit: limit, p_offset: offset,
+  })) ?? [];
+  return {
+    total: Number(data[0]?.total_count ?? 0),
+    rows: data.map((r) => ({
+      enrollmentId: r.enrollment_id, regNumber: r.registration_number ?? "", name: r.student_name ?? "", schoolName: r.school_name ?? null,
+      classCode: r.class_code, olympiad: r.olympiad_code, stateName: r.state_name ?? null, districtName: r.district_name ?? null,
+      total: Number(r.total), percentage: Number(r.percentage), rank: Number(r.rank_in_group), groupSize: Number(r.group_size),
+      awards: r.awards ?? null,
+    })),
+  };
+}
+
+export function useTopStudents(projectId: string | undefined, f: TopStudentFilter, page: number, pageSize: number) {
+  return useQuery({
+    queryKey: ["results", "top-students", projectId, f, page, pageSize],
+    enabled: !!projectId,
+    queryFn: () => fetchTopStudents(projectId!, f, page * pageSize, pageSize),
   });
 }

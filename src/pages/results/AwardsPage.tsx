@@ -27,6 +27,8 @@ import { courierPackData, printerCsv, type PrinterRow } from "@/lib/results/prin
 import { saveBlob } from "@/lib/results/saveBlob";
 import { streamZipParts, zipPartName } from "@/lib/results/zipParts";
 import { generateAwardLetter } from "@/lib/results/pdf";
+import { TopStudents } from "@/components/results/awards/TopStudents";
+import { ruleSentence } from "@/lib/results/awardRules";
 
 const selectClass =
   "h-11 w-full rounded-md border border-input bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -43,10 +45,12 @@ export default function AwardsPage() {
       <TabsList>
         <TabsTrigger value="rules" className="min-h-10 text-sm">Rules and allotting</TabsTrigger>
         <TabsTrigger value="list" className="min-h-10 text-sm">Award list</TabsTrigger>
+        <TabsTrigger value="top" className="min-h-10 text-sm">Top students</TabsTrigger>
         <TabsTrigger value="export" className="min-h-10 text-sm">Letters and printing</TabsTrigger>
       </TabsList>
       <TabsContent value="rules"><RulesTab projectId={project.id} /></TabsContent>
       <TabsContent value="list"><ListTab projectId={project.id} /></TabsContent>
+      <TabsContent value="top"><TopStudents projectId={project.id} /></TabsContent>
       <TabsContent value="export"><ExportTab projectId={project.id} year={project.project_year} /></TabsContent>
     </Tabs>
   );
@@ -54,14 +58,11 @@ export default function AwardsPage() {
 
 // ---------------- rules + allot ----------------
 const blankRule = (order: number): AwardRuleInput => ({
-  award_name: "", level: "national", rule_type: "top_n", value: 10, class_code: null, olympiad_code: null, sort_order: order,
+  award_name: "", level: "national", rule_type: "top_n", value: 3, class_code: null, olympiad_code: null, sort_order: order,
+  min_percentage: null, pool_min: null, pool_max: null,
 });
 
-function ruleSentence(r: AwardRule, className: (c: string) => string) {
-  const who = [r.class_code ? className(r.class_code) : "every class", r.olympiad_code ? OLYMPIAD_NAMES[r.olympiad_code as OlympiadCode] : "every olympiad"].join(", ");
-  const what = r.rule_type === "top_n" ? `the top ${r.value} at ${LEVELS[r.level]} level` : `everyone who scores ${r.value}% or more`;
-  return `${what} (${who})`;
-}
+const numOrNull = (v: string) => (v.trim() === "" ? null : Number(v));
 
 function RulesTab({ projectId }: { projectId: string }) {
   const { data: rules, isLoading } = useAwardRules(projectId);
@@ -83,7 +84,10 @@ function RulesTab({ projectId }: { projectId: string }) {
     !(edit.value > 0) ? "Enter a number above zero." :
     !Number.isInteger(edit.sort_order) ? "The order must be a whole number." :
     edit.rule_type === "top_n" && !Number.isInteger(edit.value) ? "Top N must be a whole number." :
-    edit.rule_type === "min_percentage" && edit.value > 100 ? "A percentage cannot be above 100." : null);
+    edit.rule_type !== "top_n" && edit.value > 100 ? "A percentage cannot be above 100." :
+    edit.min_percentage != null && (Number.isNaN(edit.min_percentage) || edit.min_percentage < 0 || edit.min_percentage > 100) ? "The minimum score must be between 0 and 100." :
+    [edit.pool_min, edit.pool_max].some((v) => v != null && (!Number.isInteger(v) || v < 1)) ? "Group sizes must be whole numbers of 1 or more." :
+    edit.pool_min != null && edit.pool_max != null && edit.pool_min > edit.pool_max ? "The smallest group size cannot be bigger than the largest." : null);
 
   const runAllot = () => {
     setConfirmAllot(false); setResult(null); setPct(3);
@@ -102,7 +106,8 @@ function RulesTab({ projectId }: { projectId: string }) {
         <CardHeader><CardTitle className="text-lg">Award rules</CardTitle></CardHeader>
         <CardContent className="space-y-3">
           <p className="text-base">
-            Each rule says who gets an award. If a student fits more than one rule, they get the one listed first, so list the biggest awards first.
+            Each rule says who gets an award. Each student gets only one award per subject: if they fit more than one rule, they get the one listed first, so list the biggest awards first.
+            A rule can combine a rank with a minimum score, and can apply only to groups of a certain size (for example 1 to 10 students: top 1; 11 to 30: top 3; over 30: top 10%).
           </p>
           {isLoading ? <Skeleton className="h-24 w-full" /> : (rules ?? []).length === 0 ? (
             <p className="text-base">No rules yet. Add the first one.</p>
@@ -141,6 +146,17 @@ function RulesTab({ projectId }: { projectId: string }) {
                 <TableHeader><TableRow><TableHead className="text-sm">Award</TableHead><TableHead className="text-right text-sm">Students</TableHead></TableRow></TableHeader>
                 <TableBody>{result.byAward.map((a) => <TableRow key={a.award}><TableCell className="text-base">{a.award}</TableCell><TableCell className="text-right text-base tabular-nums">{a.students}</TableCell></TableRow>)}</TableBody>
               </Table>
+              {(result.bigTies ?? []).length > 0 && (
+                <div className="rounded-md border border-amber-700 p-3">
+                  <p className="text-base font-semibold">Big ties to decide ({result.bigTies!.length})</p>
+                  <p className="text-sm">More than 10 students share one awarded rank here. They all have the award for now; remove or keep them in the Award list.</p>
+                  <ul className="mt-2 list-disc pl-5 text-base">
+                    {result.bigTies!.map((t, i) => (
+                      <li key={i}>{t.award}: {t.students} students on rank {t.rank}, {className(t.classCode)} {OLYMPIAD_NAMES[t.olympiad as OlympiadCode] ?? t.olympiad}, {t.scope ?? LEVELS[t.level]}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {result.manualReview.length > 0 && (
                 <div className="rounded-md border border-amber-700 p-3">
                   <p className="text-base font-semibold">Schools to handle by hand ({result.manualReview.length})</p>
@@ -165,17 +181,31 @@ function RulesTab({ projectId }: { projectId: string }) {
               <div className="grid grid-cols-2 gap-3">
                 <div><Label htmlFor="r-type" className="text-sm">Given to</Label>
                   <select id="r-type" className={selectClass} value={edit.rule_type} onChange={(e) => setEdit({ ...edit, rule_type: e.target.value as AwardRuleType })}>
-                    <option value="top_n">The top few</option><option value="min_percentage">Everyone above a percentage</option>
+                    <option value="top_n">The top few</option><option value="top_percent">The top percentage</option><option value="min_percentage">Everyone above a percentage</option>
                   </select></div>
-                <div><Label htmlFor="r-val" className="text-sm">{edit.rule_type === "top_n" ? "How many (top N)" : "Percentage at least"}</Label>
+                <div><Label htmlFor="r-val" className="text-sm">{edit.rule_type === "top_n" ? "How many (top N)" : edit.rule_type === "top_percent" ? "Top what % of the group" : "Percentage at least"}</Label>
                   <Input id="r-val" type="number" min={1} className="h-11 text-base" value={Number.isNaN(edit.value) ? "" : edit.value} onChange={(e) => setEdit({ ...edit, value: e.target.value === "" ? NaN : Number(e.target.value) })} /></div>
               </div>
-              {edit.rule_type === "top_n" && (
+              <div className="grid grid-cols-2 gap-3">
                 <div><Label htmlFor="r-level" className="text-sm">Ranked at which level</Label>
                   <select id="r-level" className={selectClass} value={edit.level} onChange={(e) => setEdit({ ...edit, level: e.target.value as AwardLevel })}>
                     {Object.entries(LEVELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select></div>
-              )}
+                {edit.rule_type !== "min_percentage" && (
+                  <div><Label htmlFor="r-min" className="text-sm">And scoring at least % (optional)</Label>
+                    <Input id="r-min" type="number" min={0} max={100} className="h-11 text-base" value={edit.min_percentage ?? ""} onChange={(e) => setEdit({ ...edit, min_percentage: numOrNull(e.target.value) })} placeholder="e.g. 80" /></div>
+                )}
+              </div>
+              <fieldset className="space-y-1">
+                <legend className="text-sm">Only for groups of this size (optional)</legend>
+                <p className="text-sm text-muted-foreground">A group is one class and olympiad at the level above, for example Class 6 Maths in one school.</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div><Label htmlFor="r-pmin" className="text-sm">From (students)</Label>
+                    <Input id="r-pmin" type="number" min={1} className="h-11 text-base" value={edit.pool_min ?? ""} onChange={(e) => setEdit({ ...edit, pool_min: numOrNull(e.target.value) })} placeholder="any" /></div>
+                  <div><Label htmlFor="r-pmax" className="text-sm">To (students)</Label>
+                    <Input id="r-pmax" type="number" min={1} className="h-11 text-base" value={edit.pool_max ?? ""} onChange={(e) => setEdit({ ...edit, pool_max: numOrNull(e.target.value) })} placeholder="any" /></div>
+                </div>
+              </fieldset>
               <div className="grid grid-cols-2 gap-3">
                 <div><Label htmlFor="r-class" className="text-sm">Class (optional)</Label>
                   <select id="r-class" className={selectClass} value={edit.class_code ?? ""} onChange={(e) => setEdit({ ...edit, class_code: e.target.value || null })}>
@@ -234,7 +264,6 @@ function ListTab({ projectId }: { projectId: string }) {
   const [text, setText] = useState("");
   const [page, setPage] = useState(0);
   const [removing, setRemoving] = useState<AwardWithStudent | null>(null);
-  const [note, setNote] = useState("");
   const [adding, setAdding] = useState(false);
   const className = (c: string) => classes?.find((x) => x.code === c)?.display_name ?? `Class ${c}`;
 
@@ -289,7 +318,7 @@ function ListTab({ projectId }: { projectId: string }) {
                     <TableCell>
                       {a.removed
                         ? <Button variant="outline" className="min-h-11" onClick={() => restore.mutate(a.id, { onSuccess: () => toast.success("Award put back."), onError: (e) => toast.error(e.message) })}><Undo2 className="mr-1 h-4 w-4" aria-hidden="true" />Put back</Button>
-                        : <Button variant="outline" className="min-h-11" onClick={() => { setRemoving(a); setNote(""); }}>Remove</Button>}
+                        : <Button variant="outline" className="min-h-11" onClick={() => setRemoving(a)}>Remove</Button>}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -306,22 +335,73 @@ function ListTab({ projectId }: { projectId: string }) {
         </>
       )}
 
-      <Dialog open={!!removing} onOpenChange={(o) => !o && setRemoving(null)}>
-        <DialogContent>
-          <DialogHeader><DialogTitle>Remove this award?</DialogTitle>
-            <DialogDescription>{removing?.student?.name} will no longer get the {removing?.award_name} award. You can put it back later.</DialogDescription></DialogHeader>
-          <div><Label htmlFor="rm-note" className="text-sm">Why (required)</Label>
-            <Textarea id="rm-note" className="text-base" rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></div>
-          <DialogFooter>
-            <Button variant="outline" className="min-h-11" onClick={() => setRemoving(null)}>Keep it</Button>
-            <Button className="min-h-11" disabled={!note.trim() || remove.isPending}
-              onClick={() => remove.mutate({ id: removing!.id, note: note.trim() }, { onSuccess: () => { toast.success("Award removed."); setRemoving(null); }, onError: (e) => toast.error(e.message) })}>Remove award</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {removing && (
+        <RemoveDialog projectId={projectId} award={removing} className={className} onClose={() => setRemoving(null)} remove={remove} add={add} />
+      )}
 
       {adding && <ManualAddDialog projectId={projectId} onClose={() => setAdding(false)} add={add} className={className} />}
     </div>
+  );
+}
+
+/** Remove an award, optionally giving the same award to another student in one step. */
+function RemoveDialog({ projectId, award, className, onClose, remove, add }: {
+  projectId: string; award: AwardWithStudent; className: (c: string) => string; onClose: () => void;
+  remove: ReturnType<typeof useRemoveAward>; add: ReturnType<typeof useAddManualAward>;
+}) {
+  const [note, setNote] = useState("");
+  const [reg, setReg] = useState("");
+  const [other, setOther] = useState<FoundStudent | null>(null);
+  const [looked, setLooked] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const find = async () => {
+    setBusy(true); setLooked(false);
+    try { setOther(await findEnrollmentByReg(projectId, reg)); setLooked(true); }
+    catch (e) { toast.error((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const save = async () => {
+    setBusy(true);
+    try {
+      await remove.mutateAsync({ id: award.id, note: note.trim() });
+      if (other) {
+        await add.mutateAsync({ enrollmentId: other.enrollmentId, awardName: award.award_name, notes: `Given in place of ${award.student?.name ?? "another student"}: ${note.trim()}` });
+        toast.success(`Award moved to ${other.name}.`);
+      } else toast.success("Award removed.");
+      onClose();
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const sameStudent = !!other && other.enrollmentId === award.enrollment_id;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader><DialogTitle>Remove this award?</DialogTitle>
+          <DialogDescription>{award.student?.name} will no longer get the {award.award_name} award. You can put it back later.</DialogDescription></DialogHeader>
+        <div className="space-y-3">
+          <div><Label htmlFor="rm-note" className="text-sm">Why (required)</Label>
+            <Textarea id="rm-note" className="text-base" rows={3} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+          <div className="space-y-2 rounded-md border p-3">
+            <p className="text-sm font-medium">Give this award to another student instead (optional)</p>
+            <div className="flex items-end gap-2">
+              <div className="flex-1"><Label htmlFor="rm-reg" className="text-sm">Their registration number</Label>
+                <Input id="rm-reg" className="h-11 text-base" value={reg} onChange={(e) => { setReg(e.target.value); setOther(null); setLooked(false); }} placeholder="1-33-21-03-07-001" /></div>
+              <Button className="min-h-11" variant="outline" onClick={find} disabled={busy || reg.replace(/\D/g, "").length !== 12}>Find student</Button>
+            </div>
+            {looked && !other && <p className="text-sm text-red-700" role="alert">No student has this registration number this year.</p>}
+            {sameStudent && <p className="text-sm text-red-700" role="alert">That is the same student. Choose someone else.</p>}
+            {other && !sameStudent && <p className="text-base">{other.name}, {className(other.classCode)}, {OLYMPIAD_NAMES[other.olympiad as OlympiadCode] ?? other.olympiad}{other.schoolName ? `, ${other.schoolName}` : ""} will get the {award.award_name} award.</p>}
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" className="min-h-11" onClick={onClose}>Keep it</Button>
+          <Button className="min-h-11" disabled={!note.trim() || busy || sameStudent} onClick={() => void save()}>
+            {other && !sameStudent ? "Remove and give to this student" : "Remove award"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -429,14 +509,13 @@ function ExportTab({ projectId, year }: { projectId: string; year?: number }) {
     return `${rows.length} achievers saved.`;
   });
 
-  const participation = () => run("Preparing the participation list", async (set) => {
-    const [people, awards] = await Promise.all([fetchParticipants(projectId, (p) => set(Math.min(95, p))), activeAwards()]);
-    const won = new Set(awards.map((a) => a.student!.enrollmentId));
-    const rows: PrinterRow[] = people.filter((p) => !won.has(p.s.enrollmentId)).map((p) => ({
+  const appreciation = () => run("Preparing the Certificate of Appreciation list", async (set) => {
+    const people = await fetchParticipants(projectId, (p) => set(Math.min(95, p)));
+    const rows: PrinterRow[] = people.map((p) => ({
       regNumber: p.s.regNumber, name: p.s.name, className: className(p.classCode), olympiad: olyName(p.olympiad),
-      school: p.school?.name ?? "", award: "Participation",
+      school: p.school?.name ?? "", award: "Certificate of Appreciation",
     })).sort((x, y) => x.school.localeCompare(y.school) || x.regNumber.localeCompare(y.regNumber));
-    downloadCsv("Participation - certificate printer.csv", printerCsv(rows)); set(100);
+    downloadCsv("Certificate of Appreciation - certificate printer.csv", printerCsv(rows)); set(100);
     return `${rows.length} participants saved.`;
   });
 
@@ -454,7 +533,7 @@ function ExportTab({ projectId, year }: { projectId: string; year?: number }) {
   const items: [string, string, () => void][] = [
     ["Award letters (PDF)", "One letter for each school listing its award winners. Many schools are saved as zip files of up to 25 MB each.", letters],
     ["Achievers list (CSV)", "Every award winner, for the certificate printer: Reg no, Name, Class, Olympiad, School, Award.", achievers],
-    ["Participation list (CSV)", "Every evaluated student who has no award, with the award shown as Participation. Students whose award was removed are included; students of schools under a Verified integrity flag are included too.", participation],
+    ["Certificate of Appreciation list (CSV)", "Every evaluated student, award winners included, for the certificate printer, with the award shown as Certificate of Appreciation.", appreciation],
     ["Courier pack data (JSON)", "The school and winner list the parcel scripts read to prepare award parcels (schools.json).", courier],
   ];
   return (
