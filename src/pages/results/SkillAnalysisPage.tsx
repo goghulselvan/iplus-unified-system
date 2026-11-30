@@ -10,7 +10,7 @@ import { useRankCombos, useSchoolSummary } from "@/hooks/results/useResultsReads
 import { useClasses } from "@/hooks/results/usePapers";
 import { useSkillSummary } from "@/hooks/results/useSkills";
 import { OLYMPIAD_NAMES, type OlympiadCode } from "@/lib/results/paperRules";
-import { AiFeedbackPanel } from "@/components/results/skills/AiFeedbackPanel";
+import { SchoolAnalysisPanel } from "@/components/results/skills/SchoolAnalysisPanel";
 import { SkillTable } from "@/components/results/skills/SkillTable";
 
 const ALL = "all";
@@ -32,7 +32,7 @@ export default function SkillAnalysisPage() {
 
   return (
     <div className="space-y-6">
-      <AiFeedbackPanel projectId={project.id} />
+      <SchoolAnalysisPanel projectId={project.id} />
 
       <section aria-labelledby="sk-h" className="space-y-4">
         <h3 id="sk-h" className="text-lg font-semibold">Skills by class and olympiad</h3>
@@ -71,7 +71,7 @@ export default function SkillAnalysisPage() {
 
       {chosen && (
         <section aria-label={`${chosen.school_name} AI`} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
-          <p className="min-w-0 flex-1 text-base">The AI analysis for {chosen.school_name} is on its school page: use Run AI analysis at the top.</p>
+          <p className="min-w-0 flex-1 text-base">The school and student AI analysis for {chosen.school_name} are on its school page, at the top.</p>
           <Button asChild variant="outline" className="min-h-11">
             <Link to={`/results/schools/${chosen.school_id}`}>Open the school page</Link>
           </Button>

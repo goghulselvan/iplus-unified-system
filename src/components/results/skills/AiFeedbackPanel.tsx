@@ -9,9 +9,8 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ProgressPanel } from "@/components/results/ProgressPanel";
-import { RerunAllButton } from "@/components/results/skills/RerunAllButton";
+import { RewriteAllButton } from "@/components/results/skills/AiButtons";
 import { useAuth } from "@/hooks/useAuth";
-import { useSchoolSummary } from "@/hooks/results/useResultsReads";
 import { supabase } from "@/integrations/supabase/client";
 import { collectBatch, submitFeedback, useAiBatches, useFeedbackNeeds, type AiBatchRow } from "@/hooks/results/useSkills";
 import { feedbackStage, jobsNeedingRetry, latestFailedJobs, percentOf, retryLabel, summariseBatches } from "@/lib/results/skillProgress";
@@ -45,14 +44,12 @@ export function ErrorList({ job, ids, onRetry, busy }: { job: AiBatchRow; ids: s
   );
 }
 
-/** "Write feedback for all schools" with live progress, saving and the retry list. */
+/** Student AI analysis for every school (Students & Attendance): live progress, saving, the retry list and the superadmin rewrite. */
 export function AiFeedbackPanel({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
   const { data: batches, isError } = useAiBatches(projectId);
   const { data: needs } = useFeedbackNeeds(projectId, null);
   const isSuperadmin = useAuth().profile?.role === "superadmin";
-  const { data: schoolRows } = useSchoolSummary(isSuperadmin ? projectId : undefined);
-  const evaluatedSchools = (schoolRows ?? []).filter((s) => Number(s.evaluated) > 0);
   const [confirm, setConfirm] = useState(false);
   const [failedIds, setFailedIds] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
@@ -69,7 +66,7 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
   ]);
 
   const submit = useMutation({
-    mutationFn: (v: { schoolId: string | null; enrollmentIds?: string[] }) => submitFeedback(projectId, v.schoolId, v.enrollmentIds),
+    mutationFn: (v: { schoolId: string | null; enrollmentIds?: string[]; rewrite?: boolean }) => submitFeedback(projectId, v.schoolId, v.enrollmentIds, v.rewrite),
     onSuccess: async (r) => {
       if (r.total === 0) toast.message(r.message ?? "Everyone already has up-to-date feedback.");
       else toast.success(`Claude has started writing feedback for ${r.total.toLocaleString("en-IN")} students.`);
@@ -109,26 +106,29 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
     <section aria-labelledby="ai-all-h" className="space-y-4 rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <h3 id="ai-all-h" className="text-lg font-semibold">AI feedback for students</h3>
-          <p className="text-sm text-muted-foreground">Claude writes a short note for each student from their scores and skills. Names are never sent. It can take a while, and you can leave this page and come back.</p>
+          <h3 id="ai-all-h" className="text-lg font-semibold">Student AI analysis</h3>
+          <p className="text-sm text-muted-foreground">Claude writes a short analysis for each student from their scores and skills. Names are never sent. It can take a while, and you can leave this page and come back.</p>
         </div>
         {!allDone && (
           <Button type="button" className="min-h-11" disabled={working || !needs || needs.needing === 0} onClick={() => setConfirm(true)}>
             <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
-            {needs && needs.needing > 0 ? `Generate AI feedback for ${needs.needing.toLocaleString("en-IN")} students` : "Generate AI feedback for all schools"}
+            {needs && needs.needing > 0 ? `Run student AI analysis for ${needs.needing.toLocaleString("en-IN")} students` : "Run student AI analysis for all students"}
           </Button>
         )}
         {isSuperadmin && needs && needs.scored > 0 && (
-          <RerunAllButton projectId={projectId} students={needs.scored} schools={evaluatedSchools} busy={working} />
+          <RewriteAllButton label="Rerun all student analysis" disabled={working}
+            title="Rewrite every student's AI analysis?"
+            description={`This rewrites the analysis for all ${needs.scored.toLocaleString("en-IN")} evaluated students, including those already up to date, and uses AI credits. It runs in the background.`}
+            onConfirm={() => submit.mutate({ schoolId: null, rewrite: true })} />
         )}
       </div>
 
       {allDone && (
         <Alert className="border-green-700 bg-green-50 text-green-950 [&>svg]:text-green-800">
           <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
-          <AlertTitle className="text-base">All {needs.scored.toLocaleString("en-IN")} evaluated students have AI feedback</AlertTitle>
+          <AlertTitle className="text-base">All {needs.scored.toLocaleString("en-IN")} evaluated students have AI analysis</AlertTitle>
           <AlertDescription className="text-base">
-            To run the AI analysis for one school again, open School Results, choose the school and click Run AI analysis at the top of its page.
+            To run it again for one school's students, open School Results, choose the school and click Run student AI analysis at the top. For one student, open the student and click Run AI analysis at the top.
           </AlertDescription>
         </Alert>
       )}
@@ -168,9 +168,9 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Write feedback for all schools?</AlertDialogTitle>
+            <AlertDialogTitle>Run student AI analysis?</AlertDialogTitle>
             <AlertDialogDescription className="text-base">
-              Claude will write feedback for {needs?.needing.toLocaleString("en-IN") ?? "every"} evaluated students who do not have up-to-date feedback yet. Only class, olympiad and skill scores are sent, never names. Students who already have fresh feedback are skipped.
+              Claude will write the analysis for {needs?.needing.toLocaleString("en-IN") ?? "every"} evaluated students who do not have an up-to-date one yet. Only class, olympiad and skill scores are sent, never names. Students who already have a fresh analysis are skipped.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

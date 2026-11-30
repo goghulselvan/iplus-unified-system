@@ -15,6 +15,7 @@ import { otherProjectNotice } from "@/lib/results/projectScope";
 import { omrCounts } from "@/lib/results/omrCounts";
 import { Button } from "@/components/ui/button";
 import { ManualMarksDialog } from "@/components/results/students/ManualMarksDialog";
+import { StudentAiRun, StudentFeedbackCard } from "@/components/results/skills/StudentAiRun";
 
 const Tile = ({ label, value, hint }: { label: string; value: string; hint?: string }) => (
   <div className="rounded-lg border bg-card p-4">
@@ -54,7 +55,12 @@ export default function StudentResultPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to students
       </Link>
       <header>
-        <h2 className="text-2xl font-bold">{data.name}</h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-2xl font-bold">{data.name}</h2>
+          {evaluation?.status === "evaluated" && score && data.projectId && (
+            <div className="ml-auto"><StudentAiRun projectId={data.projectId} schoolId={data.schoolId} enrollmentId={data.enrollmentId} /></div>
+          )}
+        </div>
         <p className="mt-1 text-base text-muted-foreground">
           {data.registrationNumber ? formatReg(data.registrationNumber) : "No registration number"} · {data.schoolName ?? "No school"} · {className} · {OLYMPIAD_NAMES[data.olympiadCode as OlympiadCode] ?? data.olympiadCode}
         </p>
@@ -99,6 +105,7 @@ export default function StudentResultPage() {
               </>
             )}
           </div>
+          {data.projectId && <StudentFeedbackCard projectId={data.projectId} schoolId={data.schoolId} enrollmentId={data.enrollmentId} />}
           <StudentExports data={data} className={className} />
           {evaluation.total_marks != null ? (
             <p className="text-base text-muted-foreground">Only the total was entered for this student, so there is no question-by-question review.</p>

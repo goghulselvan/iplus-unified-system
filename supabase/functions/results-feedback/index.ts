@@ -366,10 +366,12 @@ serve(async (req: Request): Promise<Response> => {
           }
           only = new Set((body.enrollmentIds as string[]).map((x) => x.toLowerCase()));
         }
+        // Rewriting up-to-date feedback for one school or chosen students is a manager's "Run again";
+        // rewriting every student in the project is superadmin only.
         const rewrite = body.rewrite === true;
-        if (rewrite) {
+        if (rewrite && body.schoolId == null && only == null) {
           const { data: superadmin, error: saError } = await db.rpc("is_superadmin");
-          if (saError || superadmin !== true) return json({ error: "Only a superadmin can rewrite feedback that is already up to date." }, 403);
+          if (saError || superadmin !== true) return json({ error: "Only a superadmin can rewrite every student's analysis." }, 403);
         }
         return json(await submit(db, body.projectId as string, (body.schoolId as string | null | undefined) ?? null, only, rewrite, callerId(authHeader)));
       }

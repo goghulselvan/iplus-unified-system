@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { SchoolAiRun } from "./SchoolAiRun";
+import { SchoolAnalysisRun, SchoolStudentsRun } from "./SchoolAiRun";
 
 const submit = vi.fn();
 const write = vi.fn();
@@ -18,54 +18,67 @@ vi.mock("@/hooks/results/useSkills", () => ({
   useSchoolAnalysis: () => ({ data: analysis, isLoading: false }),
 }));
 
-const show = (evaluated = 13) =>
-  render(<QueryClientProvider client={new QueryClient()}><SchoolAiRun projectId="p" schoolId="s1" evaluated={evaluated} /></QueryClientProvider>);
+const wrap = (ui: React.ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
+const confirmAgain = () => fireEvent.click(screen.getAllByRole("button", { name: "Run again" }).at(-1)!);
 
-beforeEach(() => { cleanup(); submit.mockReset(); write.mockReset(); batches = []; });
+beforeEach(() => { cleanup(); submit.mockReset().mockResolvedValue({ total: 13 }); write.mockReset().mockResolvedValue({}); batches = []; });
 
-describe("SchoolAiRun", () => {
-  it("first run writes the students' feedback and the school analysis", async () => {
-    needs = { scored: 13, needing: 13 }; analysis = null;
-    submit.mockResolvedValue({ total: 13 }); write.mockResolvedValue({});
-    show();
-    fireEvent.click(screen.getByRole("button", { name: "Run AI analysis" }));
+describe("SchoolAnalysisRun", () => {
+  it("writes the school analysis only (no student feedback)", async () => {
+    analysis = null;
+    wrap(<SchoolAnalysisRun projectId="p" schoolId="s1" evaluated={13} />);
+    fireEvent.click(screen.getByRole("button", { name: "Run school AI analysis" }));
     await waitFor(() => expect(write).toHaveBeenCalledWith("p", "s1"));
-    expect(submit).toHaveBeenCalledWith("p", "s1");
-  });
-
-  it("skips the students when they already have feedback and only writes the missing school analysis", async () => {
-    needs = { scored: 13, needing: 0 }; analysis = null;
-    write.mockResolvedValue({});
-    show();
-    fireEvent.click(screen.getByRole("button", { name: "Run AI analysis" }));
-    await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
     expect(submit).not.toHaveBeenCalled();
   });
-
-  it("once done shows a tick, and running again needs a confirmation", async () => {
-    needs = { scored: 13, needing: 0 }; analysis = { outdated: false };
-    write.mockResolvedValue({});
-    show();
-    expect(screen.getByText("AI analysis done")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Run AI analysis" })).toBeNull();
+  it("once done shows a tick and Run again asks first", async () => {
+    analysis = { outdated: false };
+    wrap(<SchoolAnalysisRun projectId="p" schoolId="s1" evaluated={13} />);
+    expect(screen.getByText("School analysis done")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Run again" }));
     expect(write).not.toHaveBeenCalled();
     expect(screen.getByText(/uses AI credits/)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: "Run again" }).at(-1)!);
+    confirmAgain();
     await waitFor(() => expect(write).toHaveBeenCalledTimes(1));
-    expect(submit).not.toHaveBeenCalled();
   });
+  it("is offered again when the analysis is outdated", () => {
+    analysis = { outdated: true };
+    wrap(<SchoolAnalysisRun projectId="p" schoolId="s1" evaluated={13} />);
+    expect(screen.getByRole("button", { name: "Run school AI analysis" })).toBeTruthy();
+  });
+  it("is disabled before any student is evaluated", () => {
+    analysis = null;
+    wrap(<SchoolAnalysisRun projectId="p" schoolId="s1" evaluated={0} />);
+    expect((screen.getByRole("button", { name: "Run school AI analysis" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
 
-  it("can't be clicked while this school's feedback is being written", () => {
-    needs = { scored: 13, needing: 13 }; analysis = null;
+describe("SchoolStudentsRun", () => {
+  it("runs only the students who need it, showing how many", async () => {
+    needs = { scored: 13, needing: 5 };
+    wrap(<SchoolStudentsRun projectId="p" schoolId="s1" evaluated={13} />);
+    fireEvent.click(screen.getByRole("button", { name: /Run student AI analysis \(5 of 13\)/ }));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith("p", "s1", undefined, false));
+    expect(write).not.toHaveBeenCalled();
+  });
+  it("once all are done, Run again rewrites this school's students after confirming", async () => {
+    needs = { scored: 13, needing: 0 };
+    wrap(<SchoolStudentsRun projectId="p" schoolId="s1" evaluated={13} />);
+    expect(screen.getByText(/Student analysis done/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Run again" }));
+    confirmAgain();
+    await waitFor(() => expect(submit).toHaveBeenCalledWith("p", "s1", undefined, true));
+  });
+  it("can't be clicked while this school's students are being written", () => {
+    needs = { scored: 13, needing: 13 };
     batches = [{ id: "b1", school_id: "s1", status: "submitted" }];
-    show();
+    wrap(<SchoolStudentsRun projectId="p" schoolId="s1" evaluated={13} />);
     expect((screen.getByRole("button", { name: /being written/ }) as HTMLButtonElement).disabled).toBe(true);
   });
-
-  it("is disabled before any student is evaluated", () => {
-    needs = { scored: 0, needing: 0 }; analysis = null;
-    show(0);
-    expect((screen.getByRole("button", { name: "Run AI analysis" }) as HTMLButtonElement).disabled).toBe(true);
+  it("is also locked while an all-schools job runs", () => {
+    needs = { scored: 13, needing: 13 };
+    batches = [{ id: "b2", school_id: null, status: "submitted" }];
+    wrap(<SchoolStudentsRun projectId="p" schoolId="s1" evaluated={13} />);
+    expect((screen.getByRole("button", { name: /being written/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

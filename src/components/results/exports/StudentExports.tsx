@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -62,7 +61,7 @@ export function StudentExports({ data, className }: { data: StudentResult; class
         )}
       </div>
       {fb?.outdated && (
-        <p className="text-sm">The score changed after the AI feedback was written, so the skill report shows skills only. <Link className="underline" to="/results/skills">Regenerate on the Skill Analysis page.</Link></p>
+        <p className="text-sm">The score changed after the AI feedback was written, so the skill report shows skills only. Use Run AI analysis at the top of this page.</p>
       )}
       {!fb && <p className="text-sm text-muted-foreground">No AI feedback yet. The skill report will show skills only.</p>}
       {warnName && <p className="text-sm text-amber-900">This name has letters the PDF cannot print. They will show as a question mark (?).</p>}

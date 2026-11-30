@@ -11,6 +11,8 @@ const row = (id: string, name: string) => ({
 
 const studentResult = vi.fn();
 
+vi.mock("@/components/results/skills/AiFeedbackPanel", () => ({ AiFeedbackPanel: () => null }));
+vi.mock("@/components/results/skills/StudentAiRun", () => ({ StudentAiRun: () => null, StudentFeedbackCard: () => null }));
 vi.mock("@/hooks/results/useResultsProject", () => ({ useResultsProject: () => ({ ...{ data: { id: "proj" }, isLoading: false }, needsChoice: false, projects: [] }), chooseResultsProject: vi.fn() }));
 vi.mock("@/hooks/results/usePapers", () => ({
   usePapers: () => ({ data: [{ id: "p1", total_questions: 10 }] }),

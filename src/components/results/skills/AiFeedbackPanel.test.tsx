@@ -11,7 +11,6 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), message: v
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 let role = "manager";
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ profile: { role } }) }));
-vi.mock("@/hooks/results/useResultsReads", () => ({ useSchoolSummary: () => ({ data: [{ school_id: "s1", school_name: "A", evaluated: 13 }] }) }));
 vi.mock("@/hooks/results/useSkills", () => ({
   collectBatch: (...a: unknown[]) => collect(...a),
   submitFeedback: (...a: unknown[]) => submit(...a),
@@ -38,7 +37,7 @@ describe("AiFeedbackPanel saving", () => {
     submit.mockResolvedValue({ total: 2, batches: ["b3"] });
     render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
     fireEvent.click(screen.getByRole("button", { name: /Try again for these 2 students/ }));
-    await waitFor(() => expect(submit).toHaveBeenCalledWith("p", "s1", ["e1", "e2"]));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith("p", "s1", ["e1", "e2"], undefined));
   });
 });
 
@@ -47,16 +46,16 @@ describe("AiFeedbackPanel when everyone is done", () => {
     batches = [];
     needs = { scored: 931, needing: 0 };
     render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
-    expect(screen.getByText("All 931 evaluated students have AI feedback")).toBeTruthy();
-    expect(screen.getByText(/click Run AI analysis at the top/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Generate AI feedback/ })).toBeNull();
+    expect(screen.getByText("All 931 evaluated students have AI analysis")).toBeTruthy();
+    expect(screen.getByText(/click Run student AI analysis at the top/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Run student AI analysis/ })).toBeNull();
   });
 
   it("names how many students still need feedback on the button", () => {
     batches = [];
     needs = { scored: 931, needing: 13 };
     render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
-    expect(screen.getByRole("button", { name: /Generate AI feedback for 13 students/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Run student AI analysis for 13 students/ })).toBeTruthy();
   });
 });
 
@@ -66,11 +65,28 @@ describe("Rerun analysis button", () => {
     needs = { scored: 931, needing: 0 };
     role = "manager";
     render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
-    expect(screen.queryByRole("button", { name: /Rerun analysis/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Rerun all student analysis/ })).toBeNull();
     cleanup();
     role = "superadmin";
     render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
-    expect(screen.getByRole("button", { name: /Rerun analysis/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Rerun all student analysis/ })).toBeTruthy();
+    role = "manager";
+  });
+});
+
+describe("Rerun all student analysis", () => {
+  it("only starts after REWRITE is typed, and asks the server to rewrite everyone", async () => {
+    batches = [];
+    needs = { scored: 931, needing: 0 };
+    role = "superadmin";
+    submit.mockReset().mockResolvedValue({ total: 931, batches: ["b9"] });
+    render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: /Rerun all student analysis/ }));
+    const go = screen.getAllByRole("button", { name: /Rerun all student analysis/ }).at(-1) as HTMLButtonElement;
+    expect(go.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Type REWRITE/), { target: { value: "REWRITE" } });
+    fireEvent.click(go);
+    await waitFor(() => expect(submit).toHaveBeenCalledWith("p", null, undefined, true));
     role = "manager";
   });
 });
