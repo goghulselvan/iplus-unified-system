@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { submitFeedback, useFeedbackNeeds, useSchoolAnalysis, writeSchoolAnalysis } from "@/hooks/results/useSkills";
 import { useAiRefresh, useSchoolFeedbackJobs } from "@/hooks/results/useAiCollect";
+import { useSchoolRun } from "@/lib/results/schoolAnalysisRun";
 import { DoneTick, RunAgainButton } from "./AiButtons";
 
 type Props = { projectId: string; schoolId: string; evaluated: number };
@@ -16,6 +17,7 @@ const NotYet = ({ icon, label }: { icon: React.ReactNode; label: string }) => (
 export function SchoolAnalysisRun({ projectId, schoolId, evaluated }: Props) {
   const { data: analysis, isLoading } = useSchoolAnalysis(projectId, schoolId);
   const refresh = useAiRefresh(projectId);
+  const bulk = useSchoolRun().running;
   const run = useMutation({
     mutationFn: () => writeSchoolAnalysis(projectId, schoolId),
     onSuccess: async () => { toast.success("The school analysis is ready."); await refresh(); },
@@ -25,6 +27,7 @@ export function SchoolAnalysisRun({ projectId, schoolId, evaluated }: Props) {
 
   if (evaluated === 0) return <NotYet icon={icon} label="Run school AI analysis" />;
   if (run.isPending) return <Button type="button" className="min-h-11" disabled>{icon}Writing the school analysis… about half a minute</Button>;
+  if (bulk) return <Button type="button" className="min-h-11" disabled>{icon}All-schools analysis is running</Button>;
   if (analysis && !analysis.outdated) {
     return (
       <div className="flex flex-wrap items-center gap-3">
