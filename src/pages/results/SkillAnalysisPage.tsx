@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -8,8 +10,7 @@ import { useRankCombos, useSchoolSummary } from "@/hooks/results/useResultsReads
 import { useClasses } from "@/hooks/results/usePapers";
 import { useSkillSummary } from "@/hooks/results/useSkills";
 import { OLYMPIAD_NAMES, type OlympiadCode } from "@/lib/results/paperRules";
-import { AiFeedbackPanel, SchoolFeedbackButton } from "@/components/results/skills/AiFeedbackPanel";
-import { SchoolAnalysisCard } from "@/components/results/skills/SchoolAnalysisCard";
+import { AiFeedbackPanel } from "@/components/results/skills/AiFeedbackPanel";
 import { SkillTable } from "@/components/results/skills/SkillTable";
 
 const ALL = "all";
@@ -69,9 +70,11 @@ export default function SkillAnalysisPage() {
       </section>
 
       {chosen && (
-        <section aria-label={`${chosen.school_name} AI`} className="space-y-3">
-          <SchoolFeedbackButton projectId={project.id} schoolId={chosen.school_id} />
-          <SchoolAnalysisCard projectId={project.id} schoolId={chosen.school_id} />
+        <section aria-label={`${chosen.school_name} AI`} className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4">
+          <p className="min-w-0 flex-1 text-base">The AI analysis for {chosen.school_name} is on its school page: use Run AI analysis at the top.</p>
+          <Button asChild variant="outline" className="min-h-11">
+            <Link to={`/results/schools/${chosen.school_id}`}>Open the school page</Link>
+          </Button>
         </section>
       )}
     </div>

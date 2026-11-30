@@ -107,6 +107,20 @@ export async function fetchFeedbackStatus(projectId: string, schoolId?: string |
   return out;
 }
 
+/** How many evaluated students (one school, or all with schoolId null) still need AI feedback: none yet, or out of date. */
+export function useFeedbackNeeds(projectId?: string, schoolId?: string | null) {
+  return useQuery({
+    queryKey: ["results", "feedback-needs", projectId, schoolId ?? null],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const st = await fetchFeedbackStatus(projectId!, schoolId);
+      let needing = 0;
+      for (const v of st.values()) if (!v.has || v.outdated) needing++;
+      return { scored: st.size, needing };
+    },
+  });
+}
+
 /** With `scope`, each row's `outdated` comes from results_feedback_status (the source of truth for the Outdated badges). */
 export async function fetchFeedback(enrollmentIds: string[], scope?: { projectId: string; schoolId?: string | null }): Promise<Map<string, FeedbackRow>> {
   const out = new Map<string, FeedbackRow>();

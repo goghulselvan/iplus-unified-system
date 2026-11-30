@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { CheckCircle2, Sparkles } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ProgressPanel } from "@/components/results/ProgressPanel";
 import { supabase } from "@/integrations/supabase/client";
-import { collectBatch, submitFeedback, useAiBatches, type AiBatchRow } from "@/hooks/results/useSkills";
+import { collectBatch, submitFeedback, useAiBatches, useFeedbackNeeds, type AiBatchRow } from "@/hooks/results/useSkills";
 import { feedbackStage, jobsNeedingRetry, latestFailedJobs, percentOf, retryLabel, summariseBatches } from "@/lib/results/skillProgress";
 
 function useStudentNames(ids: string[]) {
@@ -46,6 +46,7 @@ export function ErrorList({ job, ids, onRetry, busy }: { job: AiBatchRow; ids: s
 export function AiFeedbackPanel({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
   const { data: batches, isError } = useAiBatches(projectId);
+  const { data: needs } = useFeedbackNeeds(projectId, null);
   const [confirm, setConfirm] = useState(false);
   const [failedIds, setFailedIds] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
@@ -55,7 +56,10 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
 
   const rows = batches ?? [];
   const sum = summariseBatches(rows);
-  const refresh = () => qc.invalidateQueries({ queryKey: ["results", "ai-batches", projectId] });
+  const refresh = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ["results", "ai-batches", projectId] }),
+    qc.invalidateQueries({ queryKey: ["results", "feedback-needs", projectId] }),
+  ]);
 
   const submit = useMutation({
     mutationFn: (v: { schoolId: string | null; enrollmentIds?: string[] }) => submitFeedback(projectId, v.schoolId, v.enrollmentIds),
@@ -92,6 +96,7 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
   const retries = jobsNeedingRetry(rows);
   const failedJobs = latestFailedJobs(rows);
   const working = sum.running || sum.waitingToCollect || submit.isPending || !!saving;
+  const allDone = !!needs && needs.scored > 0 && needs.needing === 0 && !working;
 
   return (
     <section aria-labelledby="ai-all-h" className="space-y-4 rounded-lg border bg-card p-4">
@@ -100,10 +105,23 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
           <h3 id="ai-all-h" className="text-lg font-semibold">AI feedback for students</h3>
           <p className="text-sm text-muted-foreground">Claude writes a short note for each student from their scores and skills. Names are never sent. It can take a while, and you can leave this page and come back.</p>
         </div>
-        <Button type="button" className="min-h-11" disabled={working} onClick={() => setConfirm(true)}>
-          <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />Generate AI feedback for all schools
-        </Button>
+        {!allDone && (
+          <Button type="button" className="min-h-11" disabled={working || !needs || needs.needing === 0} onClick={() => setConfirm(true)}>
+            <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
+            {needs && needs.needing > 0 ? `Generate AI feedback for ${needs.needing.toLocaleString("en-IN")} students` : "Generate AI feedback for all schools"}
+          </Button>
+        )}
       </div>
+
+      {allDone && (
+        <Alert className="border-green-700 bg-green-50 text-green-950 [&>svg]:text-green-800">
+          <CheckCircle2 className="h-5 w-5" aria-hidden="true" />
+          <AlertTitle className="text-base">All {needs.scored.toLocaleString("en-IN")} evaluated students have AI feedback</AlertTitle>
+          <AlertDescription className="text-base">
+            To run the AI analysis for one school again, open School Results, choose the school and click Run AI analysis at the top of its page.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {isError && <p className="text-base text-red-800">We could not check on the feedback jobs. Please refresh.</p>}
 
@@ -142,7 +160,7 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Write feedback for all schools?</AlertDialogTitle>
             <AlertDialogDescription className="text-base">
-              Claude will write feedback for every evaluated student who does not have up-to-date feedback yet. Only class, olympiad and skill scores are sent, never names. Students who already have fresh feedback are skipped.
+              Claude will write feedback for {needs?.needing.toLocaleString("en-IN") ?? "every"} evaluated students who do not have up-to-date feedback yet. Only class, olympiad and skill scores are sent, never names. Students who already have fresh feedback are skipped.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -152,25 +170,5 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
         </AlertDialogContent>
       </AlertDialog>
     </section>
-  );
-}
-
-/** One school: write student feedback just for that school. */
-export function SchoolFeedbackButton({ projectId, schoolId }: { projectId: string; schoolId: string }) {
-  const qc = useQueryClient();
-  const { data: batches } = useAiBatches(projectId);
-  const open = (batches ?? []).some((b) => (b.status === "submitted" || b.status === "ended") && (b.school_id === schoolId || b.school_id === null));
-  const m = useMutation({
-    mutationFn: () => submitFeedback(projectId, schoolId),
-    onSuccess: async (r) => {
-      toast.success(r.total === 0 ? (r.message ?? "Everyone here already has up-to-date feedback.") : `Claude has started writing feedback for ${r.total.toLocaleString("en-IN")} students.`);
-      await qc.invalidateQueries({ queryKey: ["results", "ai-batches", projectId] });
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-  return (
-    <Button type="button" variant="outline" className="min-h-11" disabled={m.isPending || open} onClick={() => m.mutate()}>
-      <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />{open ? "Feedback is being written" : "Write student feedback for this school"}
-    </Button>
   );
 }

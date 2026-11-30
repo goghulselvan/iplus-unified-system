@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SchoolExports } from "@/components/results/exports/SchoolExports";
 import { SchoolAnalysisCard } from "@/components/results/skills/SchoolAnalysisCard";
+import { SchoolAiRun } from "@/components/results/skills/SchoolAiRun";
 import { ReevaluateSchoolCard } from "@/components/results/ReevaluateSchoolCard";
 import { useAuth } from "@/hooks/useAuth";
 import { useResultsProject } from "@/hooks/results/useResultsProject";
@@ -63,6 +64,9 @@ export default function SchoolResultDetailPage() {
           <span className="text-sm text-muted-foreground">{school.state_name}</span>
           {school.released && <Badge variant="outline" className="text-sm">Released</Badge>}
           {school.resend_flag && <Badge variant="outline" className="border-amber-600 bg-amber-50 text-sm text-amber-950">Resend needed</Badge>}
+          <div className="ml-auto">
+            <SchoolAiRun projectId={project!.id} schoolId={school.school_id} evaluated={Number(school.evaluated)} />
+          </div>
         </div>
       </div>
 
@@ -76,7 +80,7 @@ export default function SchoolResultDetailPage() {
       </div>
 
       <SchoolExports projectId={project!.id} school={school} groups={groups ?? []} />
-      <SchoolAnalysisCard projectId={project!.id} schoolId={school.school_id} hasResults={Number(school.evaluated) > 0} />
+      <SchoolAnalysisCard projectId={project!.id} schoolId={school.school_id} />
       {isSuperadmin && <ReevaluateSchoolCard projectId={project!.id} schoolId={school.school_id} />}
 
       <section aria-labelledby="co-h" className="space-y-2">

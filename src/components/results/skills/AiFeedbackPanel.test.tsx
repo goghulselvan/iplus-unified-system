@@ -1,18 +1,22 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AiFeedbackPanel } from "./AiFeedbackPanel";
 
 const collect = vi.fn();
 const submit = vi.fn();
 let batches: unknown[] = [];
+let needs: { scored: number; needing: number } | undefined = { scored: 10, needing: 10 };
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/hooks/results/useSkills", () => ({
   collectBatch: (...a: unknown[]) => collect(...a),
   submitFeedback: (...a: unknown[]) => submit(...a),
   useAiBatches: () => ({ isError: false, data: batches }),
+  useFeedbackNeeds: () => ({ data: needs }),
 }));
+
+afterEach(() => cleanup());
 
 describe("AiFeedbackPanel saving", () => {
   it("shows the failure, clears the saving bar, and 'Try saving again' collects again", async () => {
@@ -32,5 +36,23 @@ describe("AiFeedbackPanel saving", () => {
     render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
     fireEvent.click(screen.getByRole("button", { name: /Try again for these 2 students/ }));
     await waitFor(() => expect(submit).toHaveBeenCalledWith("p", "s1", ["e1", "e2"]));
+  });
+});
+
+describe("AiFeedbackPanel when everyone is done", () => {
+  it("hides the bulk button and points to the school page", () => {
+    batches = [];
+    needs = { scored: 931, needing: 0 };
+    render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
+    expect(screen.getByText("All 931 evaluated students have AI feedback")).toBeTruthy();
+    expect(screen.getByText(/click Run AI analysis at the top/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Generate AI feedback/ })).toBeNull();
+  });
+
+  it("names how many students still need feedback on the button", () => {
+    batches = [];
+    needs = { scored: 931, needing: 13 };
+    render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
+    expect(screen.getByRole("button", { name: /Generate AI feedback for 13 students/ })).toBeTruthy();
   });
 });

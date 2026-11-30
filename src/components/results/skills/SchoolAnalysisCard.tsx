@@ -1,9 +1,5 @@
-import { Sparkles } from "lucide-react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { useSchoolAnalysis, writeSchoolAnalysis } from "@/hooks/results/useSkills";
+import { useSchoolAnalysis } from "@/hooks/results/useSkills";
 
 const List = ({ title, items }: { title: string; items: string[] }) =>
   items.length === 0 ? null : (
@@ -13,29 +9,19 @@ const List = ({ title, items }: { title: string; items: string[] }) =>
     </div>
   );
 
-/** Shows the school's AI analysis (if any) and the button that writes or rewrites it. */
-export function SchoolAnalysisCard({ projectId, schoolId, hasResults = true }: { projectId: string; schoolId: string; hasResults?: boolean }) {
-  const qc = useQueryClient();
+/** Shows the school's AI analysis (if any). It is written by "Run AI analysis" at the top of the school's page. */
+export function SchoolAnalysisCard({ projectId, schoolId }: { projectId: string; schoolId: string }) {
   const { data: a, isLoading } = useSchoolAnalysis(projectId, schoolId);
-  const gen = useMutation({
-    mutationFn: () => writeSchoolAnalysis(projectId, schoolId),
-    onSuccess: () => { toast.success("The school analysis is ready."); void qc.invalidateQueries({ queryKey: ["results", "school-analysis", projectId, schoolId] }); },
-    onError: (e: Error) => toast.error(e.message),
-  });
 
   return (
     <section aria-labelledby={`ai-${schoolId}`} className="space-y-3 rounded-lg border bg-card p-4">
       <div className="flex flex-wrap items-center gap-3">
         <h4 id={`ai-${schoolId}`} className="text-lg font-semibold">AI analysis of this school</h4>
-        {a?.outdated && <Badge variant="outline" className="border-amber-600 bg-amber-50 text-sm text-amber-950">Outdated — regenerate</Badge>}
-        <Button type="button" variant="outline" className="ml-auto min-h-11" disabled={gen.isPending || !hasResults} onClick={() => gen.mutate()}>
-          <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
-          {gen.isPending ? "Claude is writing… this takes about half a minute" : "Generate AI analysis (this school)"}
-        </Button>
+        {a?.outdated && <Badge variant="outline" className="border-amber-600 bg-amber-50 text-sm text-amber-950">Outdated — use Run AI analysis at the top</Badge>}
       </div>
       <div aria-live="polite">
         {isLoading ? <p className="text-sm text-muted-foreground">Checking for an analysis…</p>
-          : !a ? <p className="text-base">No analysis has been written for this school yet.</p>
+          : !a ? <p className="text-base">No analysis has been written for this school yet. Use Run AI analysis at the top of this page.</p>
           : (
             <div className="space-y-3">
               <p className="text-base">{a.analysis.overview}</p>
