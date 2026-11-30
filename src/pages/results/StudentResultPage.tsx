@@ -6,7 +6,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useStudentResult } from "@/hooks/results/useEvaluations";
 import { useClasses } from "@/hooks/results/usePapers";
 import { OLYMPIAD_NAMES, type OlympiadCode } from "@/lib/results/paperRules";
-import { studentGrade } from "@/lib/results/grading";
 import { formatReg } from "@/lib/results/regNumber";
 import { AnswerReview } from "@/components/results/students/AnswerReview";
 import { StudentExports } from "@/components/results/exports/StudentExports";
@@ -44,7 +43,6 @@ export default function StudentResultPage() {
   const { score, totals, evaluation } = data;
   const rank = (r: number | null, n?: number) => (r && n ? `${r} of ${n}` : "–");
   const notice = otherProjectNotice(active?.id, data.projectId, data.projectName, "student");
-  const grade = score ? { grade: score.grade, label: studentGrade(score.percentage).label } : null;
   const handMarked = ["14", "15", "01", "02"].includes(data.classCode);
   const questionCount = data.paper?.total_questions ?? classes?.find((c) => c.code === data.classCode)?.question_count ?? 0;
   const counts = evaluation?.answers && data.paper
@@ -86,10 +84,9 @@ export default function StudentResultPage() {
 
       {evaluation?.status === "evaluated" && score && (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
             <Tile label="Score" value={`${score.total} / ${score.max_marks}`} />
             <Tile label="Percentage" value={`${score.percentage}%`} />
-            <Tile label="Grade" value={grade!.grade} hint={grade!.label} />
             <Tile label="School rank" value={rank(score.rank_school, totals?.school)} />
             <Tile label="District rank" value={rank(score.rank_district, totals?.district)} />
             <Tile label="State rank" value={rank(score.rank_state, totals?.state)} />

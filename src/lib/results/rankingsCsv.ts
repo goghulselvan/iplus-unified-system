@@ -11,7 +11,6 @@ export interface RankRowForCsv {
   total: number;
   max_marks: number;
   percentage: number;
-  grade: string;
 }
 
 export interface CoverageRowForCsv {
@@ -39,7 +38,7 @@ const line = (cells: (string | number | null | undefined)[]) => cells.map(csvCel
 
 export const RANK_CSV_HEADER = [
   "All-India rank", "State rank", "District rank", "School rank", "Name",
-  "Registration number", "School", "District", "State", "Score", "Out of", "Percentage", "Grade",
+  "Registration number", "School", "District", "State", "Score", "Out of", "Percentage",
 ];
 
 export function rankListCsv(rows: RankRowForCsv[]): string {
@@ -49,7 +48,7 @@ export function rankListCsv(rows: RankRowForCsv[]): string {
       line([
         r.rank_national, r.rank_state, r.rank_district, r.rank_school, r.student_name,
         formatReg(r.registration_number), r.school_name, r.district_name, r.state_name,
-        r.total, r.max_marks, r.percentage, r.grade,
+        r.total, r.max_marks, r.percentage,
       ]),
     ),
   ].join("\r\n") + "\r\n";

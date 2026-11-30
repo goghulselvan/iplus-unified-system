@@ -102,7 +102,7 @@ describe("pdf generators", () => {
   it("school ranking, long table", async () => {
     const rows = Array.from({ length: 150 }, (_, i) => ({
       name: `Student ${i}`, regNo: "2-33-03-06-01-020", className: "Class 6", olympiad: "Maths", score: "40 / 50",
-      percentage: 80, grade: "A", schoolRank: i + 1, districtRank: 5, stateRank: null, allIndiaRank: 900,
+      percentage: 80, schoolRank: i + 1, districtRank: 5, stateRank: null, allIndiaRank: 900,
     }));
     const b = await generateSchoolRanking({ school: { name: "St. Mary's" }, rows });
     expectPdf(b);

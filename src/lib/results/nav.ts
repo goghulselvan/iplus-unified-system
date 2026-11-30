@@ -17,7 +17,7 @@ export const RESULTS_NAV: ResultsNavItem[] = [
   { key: "papers", label: "Question Papers", path: "/results/papers", phase: 1, summary: "Upload each question paper, check the answers and skills, and mark it ready." },
   { key: "upload", label: "Upload Answers", path: "/results/upload", phase: 2, summary: "Upload students' answers from a CSV file, check them in plain English, then confirm." },
   { key: "students", label: "Students & Attendance", path: "/results/students", phase: 2, summary: "Find students, mark them absent or present in bulk, and undo deleted results." },
-  { key: "student", label: "Student Result", path: "/results/student", phase: 3, hidden: true, summary: "See one student's score, grade, ranks and answer review, and download their reports." },
+  { key: "student", label: "Student Result", path: "/results/student", phase: 3, hidden: true, summary: "See one student's score, ranks and answer review, and download their reports." },
   { key: "rankings", label: "Rankings", path: "/results/rankings", phase: 3, summary: "See ranks for each class and olympiad at school, district, state and all-India level." },
   { key: "skills", label: "Skill Analysis", path: "/results/skills", phase: 4, summary: "Generate skill analysis for all schools and watch its progress." },
   { key: "schools", label: "School Results", path: "/results/schools", phase: 3, summary: "See every school's average, how it compares with the state, and its release status." },

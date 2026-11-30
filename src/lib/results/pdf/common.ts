@@ -18,26 +18,6 @@ export const MUTED: RGB = [100, 100, 100];
 export const LINE: RGB = [210, 210, 215];
 export const HEADER_TEXT = "iPlus Olympiads 2026";
 
-// --- grades (local copy; reconciled with grading.ts at merge) ---
-export interface GradeInfo { grade: string; label: string; color: RGB }
-
-export function studentGrade(pct: number): GradeInfo {
-  if (pct >= 95) return { grade: "A++", label: "Olympiad Excellence", color: [21, 128, 61] };
-  if (pct >= 90) return { grade: "A+", label: "National Level Potential", color: [22, 163, 74] };
-  if (pct >= 80) return { grade: "A", label: "High Performer", color: [37, 99, 235] };
-  if (pct >= 70) return { grade: "B+", label: "Strong Foundation", color: [8, 145, 178] };
-  if (pct >= 60) return { grade: "B", label: "Satisfactory", color: [202, 138, 4] };
-  if (pct >= 50) return { grade: "C", label: "Average", color: [234, 88, 12] };
-  return { grade: "D", label: "Needs Academic Support", color: [220, 38, 38] };
-}
-
-export function schoolGrade(pct: number): GradeInfo {
-  if (pct >= 80) return { grade: "A", label: "Excellent", color: [21, 128, 61] };
-  if (pct >= 60) return { grade: "B", label: "Good", color: [37, 99, 235] };
-  if (pct >= 40) return { grade: "C", label: "Average", color: [234, 88, 12] };
-  return { grade: "D", label: "Needs Improvement", color: [220, 38, 38] };
-}
-
 // --- images (logo + page watermark), loaded once per session ---
 export interface Img { dataUrl: string; w: number; h: number; format: "PNG" | "JPEG" }
 export type Scaler = (bytes: Uint8Array, mime: string, targetW: number) => Promise<Img | null>;

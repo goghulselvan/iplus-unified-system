@@ -142,7 +142,7 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Write feedback for all schools?</AlertDialogTitle>
             <AlertDialogDescription className="text-base">
-              Claude will write feedback for every evaluated student who does not have up-to-date feedback yet. Only class, olympiad, grade and skill scores are sent, never names. Students who already have fresh feedback are skipped.
+              Claude will write feedback for every evaluated student who does not have up-to-date feedback yet. Only class, olympiad and skill scores are sent, never names. Students who already have fresh feedback are skipped.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

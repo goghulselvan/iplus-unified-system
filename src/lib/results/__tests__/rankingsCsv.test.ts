@@ -4,7 +4,7 @@ import { rankListCsv, coverageCsv, RANK_CSV_HEADER } from "../rankingsCsv";
 const row = {
   rank_national: 1, rank_state: 1, rank_district: 2, rank_school: 1, student_name: "Asha K",
   registration_number: "233010301001", school_name: "St. Mary, Matha School", district_name: "Chennai",
-  state_name: "Tamil Nadu", total: 48, max_marks: 50, percentage: 96, grade: "A++",
+  state_name: "Tamil Nadu", total: 48, max_marks: 50, percentage: 96,
 };
 
 describe("rankListCsv", () => {

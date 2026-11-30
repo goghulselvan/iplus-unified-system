@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const row = (id: string, name: string) => ({
   enrollment_id: id, registration_number: "233030106011", student_name: name, school_id: "sc1", school_name: "Test School",
-  class_code: "01", olympiad_code: "MPO", status: "evaluated", total: 5, percentage: 50, grade: "C",
+  class_code: "01", olympiad_code: "MPO", status: "evaluated", total: 5, percentage: 50,
   evaluation_id: `ev-${id}`, paper_id: "p1", deleted_at: null, total_count: 2,
 });
 

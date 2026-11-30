@@ -14,7 +14,7 @@ vi.mock("@/lib/results/pdf", () => ({
 }));
 vi.mock("@/lib/results/pdfData", async (orig) => ({
   ...(await orig<object>()),
-  fetchSchoolRankRows: async () => [{ enrollment_id: "e1", student_name: "Asha", registration_number: "123", class_code: "01", olympiad_code: "MAT", total: 1, max_marks: 2, percentage: 50, grade: "C" }],
+  fetchSchoolRankRows: async () => [{ enrollment_id: "e1", student_name: "Asha", registration_number: "123", class_code: "01", olympiad_code: "MAT", total: 1, max_marks: 2, percentage: 50 }],
   fetchEvaluationAnswers: async () => new Map([["e1", { answers: ["A"], marks: null, paper_id: "p" }]]),
   fetchPaperQuestions: async () => [],
   groupTotals: async () => ({ school: 1, district: 1, state: 1, national: 1 }),

@@ -5,7 +5,7 @@ import { friendlyError } from "@/lib/results/friendlyError";
 
 export interface SkillSummaryRow { skill: string; school_pct: number | null; state_pct: number | null; students: number }
 export interface StudentSkillRow { skill: string; correct: number; total: number; percentage: number }
-export interface BulkSkillRow { enrollment_id: string; class_code: string; olympiad_code: string; grade: string; skill: string; correct: number; total: number }
+export interface BulkSkillRow { enrollment_id: string; class_code: string; olympiad_code: string; skill: string; correct: number; total: number }
 export interface FeedbackJson {
   overall: string;
   strengths: { skill: string; feedback: string }[];

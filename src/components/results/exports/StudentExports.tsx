@@ -26,7 +26,7 @@ export function StudentExports({ data, className }: { data: StudentResult; class
         const blob = await generateScoreSheet({
           student: block,
           score: {
-            total: score.total, max: score.max_marks, percentage: score.percentage, grade: score.grade,
+            total: score.total, max: score.max_marks, percentage: score.percentage,
             ranks: {
               school: rankOf(score.rank_school, data.totals?.school), district: rankOf(score.rank_district, data.totals?.district),
               state: rankOf(score.rank_state, data.totals?.state), allIndia: rankOf(score.rank_national, data.totals?.national),

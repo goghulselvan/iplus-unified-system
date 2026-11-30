@@ -9,7 +9,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useResultsProject } from "@/hooks/results/useResultsProject";
 import { useSchoolSummary, type SchoolSummaryRow } from "@/hooks/results/useResultsReads";
-import { schoolGrade } from "@/lib/results/grading";
 import { vsStateDiff, vsStateText } from "@/lib/results/schoolResults";
 
 type SortKey = "name" | "state" | "enrolled" | "evaluated" | "avg" | "vs";
@@ -95,7 +94,6 @@ export default function SchoolResultsPage() {
               <TableHead className="text-right">Absent</TableHead>
               <TableHead className="text-right">Pending</TableHead>
               {head("avg", "Average %", true)}
-              <TableHead>Grade</TableHead>
               {head("vs", "Compared with state", true)}
               <TableHead>Released</TableHead>
             </TableRow>
@@ -114,7 +112,6 @@ export default function SchoolResultsPage() {
                 <TableCell className="text-right tabular-nums">{s.absent}</TableCell>
                 <TableCell className="text-right tabular-nums">{s.pending}</TableCell>
                 <TableCell className="text-right tabular-nums">{s.avg_percentage == null ? "—" : `${s.avg_percentage}%`}</TableCell>
-                <TableCell className="whitespace-nowrap">{s.avg_percentage == null || !s.school_grade ? "—" : `${s.school_grade} (${schoolGrade(Number(s.avg_percentage)).label})`}</TableCell>
                 <TableCell className="text-right"><VsState avg={s.avg_percentage} stateAvg={s.state_avg_percentage} /></TableCell>
                 <TableCell>
                   <span className="flex items-center gap-2 whitespace-nowrap">

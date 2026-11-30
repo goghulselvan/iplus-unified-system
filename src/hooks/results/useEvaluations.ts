@@ -17,7 +17,7 @@ export interface StudentFilters {
 export interface StudentListRow {
   enrollment_id: string; registration_number: string | null; student_name: string;
   school_id: string | null; school_name: string | null; class_code: string; olympiad_code: string;
-  status: string; total: number | null; percentage: number | null; grade: string | null;
+  status: string; total: number | null; percentage: number | null;
   evaluation_id: string | null; paper_id: string | null; deleted_at: string | null; total_count: number;
 }
 
@@ -113,7 +113,7 @@ export const useCorrectAnswer = () =>
   });
 
 export interface ScoreRow {
-  total: number; max_marks: number; percentage: number; grade: string;
+  total: number; max_marks: number; percentage: number;
   rank_school: number | null; rank_district: number | null; rank_state: number | null; rank_national: number | null;
   school_id: string | null; class_code: string; olympiad_code: string; state_code: string | null; district_key: string | null;
 }

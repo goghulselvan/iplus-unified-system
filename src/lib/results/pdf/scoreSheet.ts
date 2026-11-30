@@ -1,4 +1,4 @@
-import { newDoc, finish, infoGrid, table, tiles, sectionTitle, studentGrade, ordinalOf, pct, MARGIN, PAGE_W, TOP, type RGB } from "./common";
+import { newDoc, finish, infoGrid, table, tiles, sectionTitle, ordinalOf, pct, MARGIN, PAGE_W, TOP, type RGB } from "./common";
 import type { ScoreSheetInput } from "./types";
 
 const GREEN: RGB = [21, 128, 61];
@@ -17,10 +17,8 @@ export async function generateScoreSheet(input: ScoreSheetInput): Promise<Blob> 
     ["Olympiad", s.olympiad],
     ["Exam", s.examLabel ?? "-"],
   ]);
-  const g = studentGrade(score.percentage);
   tiles(ctx, [
     { label: "Score", value: `${score.total} / ${score.max}`, sub: pct(score.percentage) },
-    { label: "Grade", value: score.grade ?? g.grade, color: g.color, sub: score.gradeLabel ?? g.label },
     { label: "School rank", value: ordinalOf(score.ranks.school.rank, score.ranks.school.of) },
     { label: "District rank", value: ordinalOf(score.ranks.district.rank, score.ranks.district.of) },
     { label: "State rank", value: ordinalOf(score.ranks.state.rank, score.ranks.state.of) },

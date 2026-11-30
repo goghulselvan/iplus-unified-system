@@ -6,22 +6,10 @@ export const MODEL = "claude-haiku-5-5";
 export const ANTHROPIC_VERSION = "2026-10-21";
 export const MAX_BATCH_REQUESTS = 10_000;
 
-// Grade letters are stored on result_scores; these are the matching student labels
-// (same as src/lib/results/grading.ts studentGrade).
-export const GRADE_LABELS: Record<string, string> = {
-  "A++": "Olympiad Excellence",
-  "A+": "National Level Potential",
-  "A": "High Performer",
-  "B+": "Strong Foundation",
-  "B": "Satisfactory",
-  "C": "Average",
-  "D": "Needs Academic Support",
-};
-
 export const SYSTEM_PROMPT = [
   "You write short, encouraging skill feedback for a school student who took an iPlus Olympiad exam.",
   "The readers are Indian school students and their parents. Use plain, simple English that a child of that class can follow.",
-  "You are given only the class, the subject, a performance level and, for each skill, how many questions were answered correctly out of how many were asked.",
+  "You are given only the class, the subject and, for each skill, how many questions were answered correctly out of how many were asked.",
   "Rules:",
   "- Be warm and encouraging. Never shame or compare the student with others.",
   "- Do not write any numbers, percentages, marks, scores, ranks or fractions in the text. Say things like 'very strong' or 'needs a little more practice' instead.",
@@ -92,18 +80,15 @@ export interface FeedbackInput {
   basisHash: string; // md5 from results_bulk_student_skills; travels in custom_id, never in the prompt
   classCode: string;
   olympiadCode: string;
-  grade: string;
   skills: SkillScore[];
 }
 
-// The ONLY data that leaves our servers: class, olympiad, grade label, per-skill correct/total.
+// The ONLY data that leaves our servers: class, olympiad, per-skill correct/total.
 export function userText(i: FeedbackInput): string {
   const olympiad = OLYMPIAD_NAMES[i.olympiadCode] ?? i.olympiadCode;
-  const label = GRADE_LABELS[i.grade] ?? i.grade;
   return [
     `Class: ${classDisplayName(i.classCode)}`,
     `Olympiad: ${olympiad}`,
-    `Performance level: ${label}`,
     "Skills (correct / asked):",
     ...i.skills.map((s) => `- ${s.skill}: ${fmt(s.correct)} / ${s.total}`),
   ].join("\n");
@@ -124,7 +109,7 @@ export function unpackCustomId(id: string): { enrollmentId: string; basisHash: s
 }
 
 export interface BulkSkillRow {
-  enrollment_id: string; class_code: string; olympiad_code: string; grade: string;
+  enrollment_id: string; class_code: string; olympiad_code: string;
   skill: string; correct: number | string; total: number | string; basis_hash: string;
 }
 // Groups the bulk RPC rows (one per student x skill) into one input per student.
@@ -136,7 +121,7 @@ export function groupBulkRows(rows: BulkSkillRow[], only?: Set<string> | null): 
     if (!(total > 0)) continue;
     let i = m.get(r.enrollment_id);
     if (!i) {
-      i = { enrollmentId: r.enrollment_id, basisHash: r.basis_hash, classCode: r.class_code, olympiadCode: r.olympiad_code, grade: r.grade, skills: [] };
+      i = { enrollmentId: r.enrollment_id, basisHash: r.basis_hash, classCode: r.class_code, olympiadCode: r.olympiad_code, skills: [] };
       m.set(r.enrollment_id, i);
     }
     i.skills.push({ skill: String(r.skill), correct: Number(r.correct), total });

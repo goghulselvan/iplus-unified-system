@@ -1,4 +1,4 @@
-import { newDoc, finish, infoGrid, sectionTitle, table, tiles, paragraph, schoolGrade, pct, vsState } from "./common";
+import { newDoc, finish, infoGrid, sectionTitle, table, tiles, paragraph, pct, vsState } from "./common";
 import type { SchoolSummaryInput } from "./types";
 
 export async function generateSchoolSummary(input: SchoolSummaryInput): Promise<Blob> {
@@ -11,13 +11,11 @@ export async function generateSchoolSummary(input: SchoolSummaryInput): Promise<
     ["District", school.district ?? "-"],
     ["State", school.state ?? "-"],
   ]);
-  const g = schoolGrade(t.averagePct);
   tiles(ctx, [
     { label: "Enrolled", value: String(t.enrolled) },
     { label: "Evaluated", value: String(t.evaluated) },
     { label: "Absent", value: String(t.absent) },
     { label: "School average", value: pct(t.averagePct), sub: vsState(t.averagePct, t.stateAveragePct) },
-    { label: "School grade", value: t.schoolGrade ?? g.grade, color: g.color, sub: t.schoolGradeLabel ?? g.label },
     { label: "State average", value: pct(t.stateAveragePct) },
   ]);
   sectionTitle(ctx, "Class and olympiad breakdown");

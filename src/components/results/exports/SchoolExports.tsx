@@ -15,7 +15,6 @@ import { scoreSheetJob, skillReportJob, type MakeWrap, type SchoolZipContext, ty
 import { streamZipParts, zipPartName } from "@/lib/results/zipParts";
 import { downloadBlob } from "@/lib/results/downloadBlob";
 import { exportStage, percentOf } from "@/lib/results/skillProgress";
-import { schoolGrade } from "@/lib/results/grading";
 import { formatReg } from "@/lib/results/regNumber";
 
 type Kind = "ranking" | "scoreZip" | "skillZip";
@@ -71,7 +70,6 @@ export function SchoolExports({ projectId, school, groups }: { projectId: string
       school: { name: school.school_name ?? "School", state: school.state_name ?? undefined },
       tiles: {
         enrolled: num(school.enrolled), evaluated: num(school.evaluated), absent: num(school.absent), averagePct: avg,
-        schoolGrade: school.school_grade || undefined, schoolGradeLabel: school.school_grade ? schoolGrade(avg).label : undefined,
         stateAveragePct: school.state_avg_percentage == null ? null : Number(school.state_avg_percentage),
       },
       rows: groups.map((g) => ({
@@ -106,7 +104,7 @@ export function SchoolExports({ projectId, school, groups }: { projectId: string
       school: { name: school.school_name ?? "School" },
       rows: rows.map((r) => ({
         name: r.student_name, regNo: formatRegSafe(r.registration_number), className: className(r.class_code), olympiad: olympiadName(r.olympiad_code),
-        score: `${r.total} / ${r.max_marks}`, percentage: num(r.percentage), grade: r.grade,
+        score: `${r.total} / ${r.max_marks}`, percentage: num(r.percentage),
         schoolRank: r.rank_school, districtRank: r.rank_district, stateRank: r.rank_state, allIndiaRank: r.rank_national,
       })),
     });

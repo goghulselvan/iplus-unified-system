@@ -14,7 +14,6 @@ import { useResultsProject } from "@/hooks/results/useResultsProject";
 import { useClassOlympiadSummary, useSchoolStudents, useSchoolSummary } from "@/hooks/results/useResultsReads";
 import { OLYMPIAD_NAMES, type OlympiadCode } from "@/lib/results/paperRules";
 import { formatReg } from "@/lib/results/regNumber";
-import { schoolGrade, studentGrade } from "@/lib/results/grading";
 import { vsStateDiff, vsStateText } from "@/lib/results/schoolResults";
 import { VsState } from "./SchoolResultsPage";
 
@@ -72,7 +71,7 @@ export default function SchoolResultDetailPage() {
         <Tile label="Evaluated" value={school.evaluated} />
         <Tile label="Absent" value={school.absent} />
         <Tile label="Pending" value={school.pending} />
-        <Tile label="School average" value={school.avg_percentage == null ? "—" : `${school.avg_percentage}%`} sub={school.school_grade && school.avg_percentage != null ? `Grade ${school.school_grade} (${schoolGrade(Number(school.avg_percentage)).label})` : undefined} />
+        <Tile label="School average" value={school.avg_percentage == null ? "—" : `${school.avg_percentage}%`} />
         <Tile label="Compared with state average" value={<VsState avg={school.avg_percentage} stateAvg={school.state_avg_percentage} />} sub={diff == null ? undefined : vsStateText(diff)} />
       </div>
 
@@ -128,7 +127,7 @@ export default function SchoolResultDetailPage() {
                   <TableRow>
                     <TableHead>Name</TableHead><TableHead>Registration number</TableHead><TableHead>Class</TableHead>
                     <TableHead>Olympiad</TableHead><TableHead>Status</TableHead>
-                    <TableHead className="text-right">Score</TableHead><TableHead className="text-right">%</TableHead><TableHead>Grade</TableHead>
+                    <TableHead className="text-right">Score</TableHead><TableHead className="text-right">%</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -143,7 +142,6 @@ export default function SchoolResultDetailPage() {
                       <TableCell>{s.status.charAt(0).toUpperCase() + s.status.slice(1)}</TableCell>
                       <TableCell className="text-right tabular-nums">{s.total ?? "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{s.percentage == null ? "—" : `${s.percentage}%`}</TableCell>
-                      <TableCell className="whitespace-nowrap">{s.grade && s.percentage != null ? `${s.grade} (${studentGrade(s.percentage).label})` : "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

@@ -17,8 +17,6 @@ export interface ScoreSheetInput {
     total: number;
     max: number;
     percentage: number;
-    grade?: string;
-    gradeLabel?: string;
     ranks: { school: RankOf; district: RankOf; state: RankOf; allIndia: RankOf };
   };
   questions: {
@@ -52,8 +50,6 @@ export interface SchoolSummaryInput {
     evaluated: number;
     absent: number;
     averagePct: number;
-    schoolGrade?: string;
-    schoolGradeLabel?: string;
     stateAveragePct: number | null;
   };
   rows: {
@@ -77,7 +73,6 @@ export interface SchoolRankingInput {
     olympiad: string;
     score: string; // e.g. "42 / 50"
     percentage: number;
-    grade: string;
     schoolRank: number | null;
     districtRank: number | null;
     stateRank: number | null;

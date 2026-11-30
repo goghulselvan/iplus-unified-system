@@ -6,11 +6,11 @@ import {
 
 const input = {
   enrollmentId: "11111111-2222-3333-4444-555555555555", basisHash: "0123456789abcdef0123456789abcdef",
-  classCode: "04", olympiadCode: "MPO", grade: "B+",
+  classCode: "04", olympiadCode: "MPO",
   skills: [{ skill: "Fractions", correct: 3, total: 4 }, { skill: "Geometry", correct: 1.5, total: 3 }],
 };
 
-Deno.test("request has only class, olympiad, grade label and skill counts", () => {
+Deno.test("request has only class, olympiad and skill counts", () => {
   const req = buildBatchRequest({
     ...input,
     // extra identifying fields smuggled in must not appear
@@ -27,7 +27,7 @@ Deno.test("request has only class, olympiad, grade label and skill counts", () =
   assertEquals(p.model, "claude-haiku-5-5");
   assertEquals(p.max_tokens, 2000);
   assertEquals(p.system[0].cache_control, { type: "ephemeral" });
-  assertEquals(p.messages[0].content, "Class: Class 4\nOlympiad: Maths\nPerformance level: Strong Foundation\nSkills (correct / asked):\n- Fractions: 3 / 4\n- Geometry: 1.5 / 3");
+  assertEquals(p.messages[0].content, "Class: Class 4\nOlympiad: Maths\nSkills (correct / asked):\n- Fractions: 3 / 4\n- Geometry: 1.5 / 3");
   for (const banned of ["temperature", "top_p", "fallbacks", "budget_tokens"]) assertFalse(banned in p);
 });
 
@@ -110,7 +110,7 @@ Deno.test("custom_id unpack rejects junk", () => {
 });
 
 Deno.test("groupBulkRows groups per student, keeps hash, honours the retry filter", () => {
-  const r = (e: string, skill: string) => ({ enrollment_id: e, class_code: "04", olympiad_code: "MPO", grade: "A", skill, correct: "2.5", total: 3, basis_hash: "h" + e });
+  const r = (e: string, skill: string) => ({ enrollment_id: e, class_code: "04", olympiad_code: "MPO", skill, correct: "2.5", total: 3, basis_hash: "h" + e });
   const rows = [r("a", "S1"), r("a", "S2"), r("b", "S1"), { ...r("c", "S1"), total: 0 }];
   const all = groupBulkRows(rows);
   assertEquals(all.map((x) => [x.enrollmentId, x.skills.length, x.basisHash]), [["a", 2, "ha"], ["b", 1, "hb"]]);

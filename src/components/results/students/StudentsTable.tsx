@@ -38,7 +38,7 @@ export function StudentsTable({ rows, selected, onToggle, onToggleAll, onRestore
             <TableHead>Reg no</TableHead><TableHead>Name</TableHead><TableHead>School</TableHead>
             <TableHead>Class</TableHead><TableHead>Olympiad</TableHead><TableHead>Status</TableHead>
             <TableHead className="text-right">Score</TableHead><TableHead className="text-right">%</TableHead>
-            <TableHead>Grade</TableHead><TableHead className="sr-only">Actions</TableHead>
+            <TableHead className="sr-only">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -64,7 +64,6 @@ export function StudentsTable({ rows, selected, onToggle, onToggleAll, onRestore
                 <TableCell><StatusBadge status={r.status} /></TableCell>
                 <TableCell className="whitespace-nowrap text-right tabular-nums">{r.total !== null ? `${r.total}${r.paper_id && maxByPaper[r.paper_id] ? `/${maxByPaper[r.paper_id]}` : ""}` : "–"}</TableCell>
                 <TableCell className="text-right tabular-nums">{r.percentage !== null ? `${r.percentage}%` : "–"}</TableCell>
-                <TableCell>{r.grade ?? "–"}</TableCell>
                 <TableCell className="text-right">
                   {r.status === "deleted" && (
                     canRestore ? (

@@ -6,7 +6,6 @@ import { Trophy } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useResultsProject } from "@/hooks/results/useResultsProject";
 import { useClassOlympiadSummary } from "@/hooks/results/useResultsReads";
-import { schoolGrade } from "@/lib/results/grading";
 
 interface Props {
   schoolId: string;
@@ -28,7 +27,7 @@ export const SchoolResultsSummary = ({ schoolId }: Props) => {
   else if (allowed && evaluated > 0 && avg != null) {
     text = (
       <span>
-        {evaluated} of {enrolled} students evaluated · Average {avg}% · Grade {schoolGrade(avg).grade} ({schoolGrade(avg).label})
+        {evaluated} of {enrolled} students evaluated · Average {avg}%
       </span>
     );
   } else if (allowed && enrolled > 0) text = `${enrolled} students enrolled. None evaluated yet.`;

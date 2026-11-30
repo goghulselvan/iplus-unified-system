@@ -45,7 +45,7 @@ export async function scoreSheetJob(ctx: SchoolZipContext, allRows: RankRow[], w
       return generateScoreSheet({
         student: studentBlock({ name: r.student_name, reg: r.registration_number, className: ctx.className(r.class_code), olympiad: r.olympiad_code, school: ctx.schoolName }),
         score: {
-          total: num(r.total), max: num(r.max_marks), percentage: num(r.percentage), grade: r.grade,
+          total: num(r.total), max: num(r.max_marks), percentage: num(r.percentage),
           ranks: { school: rankOf(r.rank_school, t.school), district: rankOf(r.rank_district, t.district), state: rankOf(r.rank_state, t.state), allIndia: rankOf(r.rank_national, t.national) },
         },
         questions,
