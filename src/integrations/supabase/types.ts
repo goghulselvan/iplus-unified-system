@@ -4717,6 +4717,12 @@ export type Database = {
         }
         Relationships: []
       }
+      result_award_settings: {
+        Row: { participation_name: string; project_id: string; updated_at: string; updated_by: string | null }
+        Insert: { participation_name?: string; project_id: string; updated_at?: string; updated_by?: string | null }
+        Update: { participation_name?: string; project_id?: string; updated_at?: string; updated_by?: string | null }
+        Relationships: []
+      }
       result_award_rules: {
         Row: {
           award_name: string

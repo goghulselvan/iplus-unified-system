@@ -17,7 +17,8 @@ import { useResultsProject } from "@/hooks/results/useResultsProject";
 import { useClasses } from "@/hooks/results/usePapers";
 import {
   fetchAwards, fetchParticipants, findEnrollmentByReg, useAddManualAward, useAllotAwards, useAwardRules, useAwards,
-  useDeleteAwardRule, useRemoveAward, useRestoreAward, useSaveAwardRule,
+  useAwardSettings, useCopyAwardRules, useDeleteAwardRule, useOtherProjectsWithRules, useRemoveAward, useRestoreAward,
+  useSaveAwardRule, useSaveAwardSettings, DEFAULT_PARTICIPATION_NAME,
   type AllotResult, type AwardLevel, type AwardRule, type AwardRuleInput, type AwardRuleType, type AwardWithStudent, type FoundStudent,
 } from "@/hooks/results/usePhase47";
 import { CLASS_ORDER, OLYMPIAD_NAMES, type OlympiadCode } from "@/lib/results/paperRules";
@@ -124,9 +125,14 @@ function RulesTab({ projectId }: { projectId: string }) {
               ))}
             </ol>
           )}
-          <Button className="min-h-11" onClick={() => setEdit(blankRule((rules?.length ?? 0) + 1))}><Plus className="mr-2 h-4 w-4" aria-hidden="true" /> Add a rule</Button>
+          <div className="flex flex-wrap gap-3">
+            <Button className="min-h-11" onClick={() => setEdit(blankRule((rules?.length ?? 0) + 1))}><Plus className="mr-2 h-4 w-4" aria-hidden="true" /> Add a rule</Button>
+            <CopyRulesButton projectId={projectId} hasRules={(rules ?? []).length > 0} />
+          </div>
         </CardContent>
       </Card>
+
+      <ParticipationNameCard projectId={projectId} />
 
       <Card>
         <CardHeader><CardTitle className="text-lg">Allot awards</CardTitle></CardHeader>
@@ -246,6 +252,62 @@ function RulesTab({ projectId }: { projectId: string }) {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** Copy another year's award rules into this year, to edit from there. */
+function CopyRulesButton({ projectId, hasRules }: { projectId: string; hasRules: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [source, setSource] = useState("");
+  const { data: years } = useOtherProjectsWithRules(open ? projectId : undefined);
+  const copy = useCopyAwardRules(projectId);
+  const withRules = (years ?? []).filter((y) => y.ruleCount > 0);
+  return (
+    <>
+      <Button variant="outline" className="min-h-11" onClick={() => { setSource(""); setOpen(true); }}>Copy rules from another year</Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Copy rules from another year</DialogTitle>
+            <DialogDescription>The rules are added after this year's rules. Edit their names and numbers afterwards; the other year is not changed.</DialogDescription></DialogHeader>
+          {years && withRules.length === 0 ? <p className="text-base">No other year has award rules yet.</p> : (
+            <div><Label htmlFor="copy-src" className="text-sm">Copy from</Label>
+              <select id="copy-src" className={selectClass} value={source} onChange={(e) => setSource(e.target.value)}>
+                <option value="">Choose a year</option>
+                {withRules.map((y) => <option key={y.id} value={y.id}>{y.name}{y.year ? ` (${y.year})` : ""}: {y.ruleCount} rules</option>)}
+              </select></div>
+          )}
+          {hasRules && <p className="text-sm text-muted-foreground">This year already has rules. The copied ones are added below them, so check for doubles.</p>}
+          <DialogFooter>
+            <Button variant="outline" className="min-h-11" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button className="min-h-11" disabled={!source || copy.isPending}
+              onClick={() => copy.mutate(source, { onSuccess: (n) => { toast.success(`${n} rules copied. Check and edit them.`); setOpen(false); }, onError: (e) => toast.error(e.message) })}>Copy rules</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** The name printed for the certificate every participant gets; set per year. */
+function ParticipationNameCard({ projectId }: { projectId: string }) {
+  const { data } = useAwardSettings(projectId);
+  const save = useSaveAwardSettings(projectId);
+  const [name, setName] = useState<string | null>(null);
+  const value = name ?? data?.participationName ?? DEFAULT_PARTICIPATION_NAME;
+  const changed = !!data && value.trim() !== data.participationName;
+  return (
+    <Card>
+      <CardHeader><CardTitle className="text-lg">Certificate for every participant</CardTitle></CardHeader>
+      <CardContent className="space-y-3">
+        <p className="text-base">Every student who wrote the exam gets this certificate, award winners included. The name is saved for this year only.</p>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-64 flex-1"><Label htmlFor="part-name" className="text-sm">Certificate name</Label>
+            <Input id="part-name" className="h-11 text-base" value={value} onChange={(e) => setName(e.target.value)} /></div>
+          <Button className="min-h-11" disabled={!changed || !value.trim() || save.isPending}
+            onClick={() => save.mutate(value, { onSuccess: () => { toast.success("Certificate name saved."); setName(null); }, onError: (e) => toast.error(e.message) })}>Save name</Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -449,6 +511,8 @@ function ManualAddDialog({ projectId, onClose, add, className }: {
 // ---------------- exports ----------------
 function ExportTab({ projectId, year }: { projectId: string; year?: number }) {
   const { data: classes } = useClasses();
+  const { data: settings } = useAwardSettings(projectId);
+  const participationName = settings?.participationName ?? DEFAULT_PARTICIPATION_NAME;
   const [job, setJob] = useState<{ stage: string; pct: number } | null>(null);
   const className = (c: string) => classes?.find((x) => x.code === c)?.display_name ?? `Class ${c}`;
   const olyName = (o: string) => OLYMPIAD_NAMES[o as OlympiadCode] ?? o;
@@ -509,13 +573,13 @@ function ExportTab({ projectId, year }: { projectId: string; year?: number }) {
     return `${rows.length} achievers saved.`;
   });
 
-  const appreciation = () => run("Preparing the Certificate of Appreciation list", async (set) => {
+  const appreciation = () => run(`Preparing the ${participationName} list`, async (set) => {
     const people = await fetchParticipants(projectId, (p) => set(Math.min(95, p)));
     const rows: PrinterRow[] = people.map((p) => ({
       regNumber: p.s.regNumber, name: p.s.name, className: className(p.classCode), olympiad: olyName(p.olympiad),
-      school: p.school?.name ?? "", award: "Certificate of Appreciation",
+      school: p.school?.name ?? "", award: participationName,
     })).sort((x, y) => x.school.localeCompare(y.school) || x.regNumber.localeCompare(y.regNumber));
-    downloadCsv("Certificate of Appreciation - certificate printer.csv", printerCsv(rows)); set(100);
+    downloadCsv(`${participationName} - certificate printer.csv`, printerCsv(rows)); set(100);
     return `${rows.length} participants saved.`;
   });
 
@@ -533,7 +597,7 @@ function ExportTab({ projectId, year }: { projectId: string; year?: number }) {
   const items: [string, string, () => void][] = [
     ["Award letters (PDF)", "One letter for each school listing its award winners. Many schools are saved as zip files of up to 25 MB each.", letters],
     ["Achievers list (CSV)", "Every award winner, for the certificate printer: Reg no, Name, Class, Olympiad, School, Award.", achievers],
-    ["Certificate of Appreciation list (CSV)", "Every evaluated student, award winners included, for the certificate printer, with the award shown as Certificate of Appreciation.", appreciation],
+    [`${participationName} list (CSV)`, `Every evaluated student, award winners included, for the certificate printer, with the award shown as ${participationName}. Change the name on the Rules and allotting tab.`, appreciation],
     ["Courier pack data (JSON)", "The school and winner list the parcel scripts read to prepare award parcels (schools.json).", courier],
   ];
   return (

@@ -437,3 +437,80 @@ export function useTopStudents(projectId: string | undefined, f: TopStudentFilte
     queryFn: () => fetchTopStudents(projectId!, f, page * pageSize, pageSize),
   });
 }
+
+// ---------- per-project award settings + copying rules between years ----------
+export const DEFAULT_PARTICIPATION_NAME = "Certificate of Appreciation";
+
+export function useAwardSettings(projectId?: string) {
+  return useQuery({
+    queryKey: ["results", "award-settings", projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const { data, error } = await table("result_award_settings").select("participation_name").eq("project_id", projectId!).maybeSingle();
+      if (error) fail(error, "We could not load the award settings.");
+      return { participationName: (data?.participation_name as string | undefined) ?? DEFAULT_PARTICIPATION_NAME };
+    },
+  });
+}
+
+export function useSaveAwardSettings(projectId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (participationName: string) => {
+      const { error } = await table("result_award_settings")
+        .upsert({ project_id: projectId, participation_name: participationName.trim(), updated_at: new Date().toISOString() }, { onConflict: "project_id" });
+      if (error) fail(error, "We could not save the certificate name.");
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["results", "award-settings", projectId] }),
+  });
+}
+
+export interface ProjectOption { id: string; name: string; year: number | null; ruleCount: number }
+
+/** Every other olympiad year, with how many award rules it has (for "Copy rules from another year"). */
+export function useOtherProjectsWithRules(projectId?: string) {
+  return useQuery({
+    queryKey: ["results", "projects-with-rules", projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const { data: projects, error } = await table("olympiad_projects").select("id, project_name, project_year").neq("id", projectId!).order("project_year", { ascending: false });
+      if (error) fail(error, "We could not load the other years.");
+      const { data: rules, error: e2 } = await table("result_award_rules").select("project_id").neq("project_id", projectId!);
+      if (e2) fail(e2, "We could not load the other years' rules.");
+      const counts = new Map<string, number>();
+      for (const r of (rules ?? []) as Loose[]) counts.set(r.project_id, (counts.get(r.project_id) ?? 0) + 1);
+      return ((projects ?? []) as Loose[]).map((p) => ({ id: p.id, name: p.project_name ?? "", year: p.project_year ?? null, ruleCount: counts.get(p.id) ?? 0 })) as ProjectOption[];
+    },
+  });
+}
+
+/** Adds the source year's rules (and its certificate name, if this year has none saved) after this year's rules. */
+export function useCopyAwardRules(projectId?: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (sourceId: string) => {
+      const { data: src, error } = await table("result_award_rules")
+        .select("award_name, level, rule_type, value, class_code, olympiad_code, sort_order, min_percentage, pool_min, pool_max")
+        .eq("project_id", sourceId).order("sort_order").order("created_at");
+      if (error) fail(error, "We could not read that year's rules.");
+      const list = (src ?? []) as Loose[];
+      if (list.length === 0) throw new Error("That year has no award rules to copy.");
+      const { data: mine, error: e2 } = await table("result_award_rules").select("sort_order").eq("project_id", projectId!);
+      if (e2) fail(e2, "We could not read this year's rules.");
+      const start = Math.max(0, ...((mine ?? []) as Loose[]).map((r) => Number(r.sort_order) || 0));
+      const rows = list.map((r, i) => ({ ...r, project_id: projectId, sort_order: start + i + 1 }));
+      const { error: e3 } = await table("result_award_rules").insert(rows);
+      if (e3) fail(e3, "We could not copy the rules.");
+      const { data: setting } = await table("result_award_settings").select("participation_name").eq("project_id", sourceId).maybeSingle();
+      const { data: here } = await table("result_award_settings").select("project_id").eq("project_id", projectId!).maybeSingle();
+      if (setting?.participation_name && !here) {
+        await table("result_award_settings").insert({ project_id: projectId, participation_name: setting.participation_name });
+      }
+      return rows.length;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: rulesKey(projectId) });
+      void qc.invalidateQueries({ queryKey: ["results", "award-settings", projectId] });
+    },
+  });
+}

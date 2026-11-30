@@ -262,3 +262,21 @@ REVOKE ALL ON FUNCTION public.results_top_students(uuid, text, text, text, text,
 GRANT EXECUTE ON FUNCTION public.results_top_students(uuid, text, text, text, text, integer, numeric, numeric, integer, integer) TO authenticated;
 REVOKE ALL ON FUNCTION public.results_award_places(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.results_award_places(uuid) TO authenticated;
+
+-- 4. Per-project award settings (the participation certificate's name changes year to year).
+CREATE TABLE IF NOT EXISTS public.result_award_settings (
+  project_id uuid PRIMARY KEY REFERENCES public.olympiad_projects(id),
+  participation_name text NOT NULL DEFAULT 'Certificate of Appreciation' CHECK (btrim(participation_name) <> ''),
+  updated_by uuid DEFAULT auth.uid(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.result_award_settings ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.result_award_settings FROM anon;
+GRANT SELECT, INSERT, UPDATE ON public.result_award_settings TO authenticated;
+DROP POLICY IF EXISTS results_select_award_settings ON public.result_award_settings;
+CREATE POLICY results_select_award_settings ON public.result_award_settings FOR SELECT TO authenticated USING (public.is_manager_or_superadmin());
+DROP POLICY IF EXISTS results_insert_award_settings ON public.result_award_settings;
+CREATE POLICY results_insert_award_settings ON public.result_award_settings FOR INSERT TO authenticated WITH CHECK (public.is_manager_or_superadmin());
+DROP POLICY IF EXISTS results_update_award_settings ON public.result_award_settings;
+CREATE POLICY results_update_award_settings ON public.result_award_settings FOR UPDATE TO authenticated
+  USING (public.is_manager_or_superadmin()) WITH CHECK (public.is_manager_or_superadmin());
