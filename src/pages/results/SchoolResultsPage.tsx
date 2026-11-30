@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useResultsProject } from "@/hooks/results/useResultsProject";
 import { useSchoolSummary, type SchoolSummaryRow } from "@/hooks/results/useResultsReads";
+import { useAiStatusBySchool, type AiSchoolStatus } from "@/hooks/results/useSkills";
 import { vsStateDiff, vsStateText } from "@/lib/results/schoolResults";
 
 type SortKey = "name" | "state" | "enrolled" | "evaluated" | "avg" | "vs";
@@ -36,9 +37,23 @@ export function VsState({ avg, stateAvg }: { avg: number | null; stateAvg: numbe
   );
 }
 
+/** AI column: a tick when every evaluated student has fresh feedback and the school analysis is current. */
+export function AiStatus({ st }: { st?: AiSchoolStatus }) {
+  if (!st || st.scored === 0) return <span className="text-muted-foreground">—</span>;
+  if (st.with_feedback === st.scored && st.has_analysis && !st.analysis_outdated)
+    return <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-green-800"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />Done</span>;
+  return (
+    <span className="whitespace-nowrap">
+      {st.with_feedback} of {st.scored} students
+      <span className="block text-muted-foreground">School analysis: {!st.has_analysis ? "not yet" : st.analysis_outdated ? "outdated" : "done"}</span>
+    </span>
+  );
+}
+
 export default function SchoolResultsPage() {
   const { data: project, isLoading: loadingProject } = useResultsProject();
   const { data, isLoading, isError } = useSchoolSummary(project?.id);
+  const { data: ai } = useAiStatusBySchool(project?.id);
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
 
@@ -95,6 +110,7 @@ export default function SchoolResultsPage() {
               <TableHead className="text-right">Pending</TableHead>
               {head("avg", "Average %", true)}
               {head("vs", "Compared with state", true)}
+              <TableHead>AI analysis</TableHead>
               <TableHead>Released</TableHead>
             </TableRow>
           </TableHeader>
@@ -113,6 +129,7 @@ export default function SchoolResultsPage() {
                 <TableCell className="text-right tabular-nums">{s.pending}</TableCell>
                 <TableCell className="text-right tabular-nums">{s.avg_percentage == null ? "—" : `${s.avg_percentage}%`}</TableCell>
                 <TableCell className="text-right"><VsState avg={s.avg_percentage} stateAvg={s.state_avg_percentage} /></TableCell>
+                <TableCell><AiStatus st={ai?.get(s.school_id)} /></TableCell>
                 <TableCell>
                   <span className="flex items-center gap-2 whitespace-nowrap">
                     {s.released ? "Yes" : "No"}

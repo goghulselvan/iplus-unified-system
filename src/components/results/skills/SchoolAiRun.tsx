@@ -28,6 +28,7 @@ export function SchoolAiRun({ projectId, schoolId, evaluated }: { projectId: str
     qc.invalidateQueries({ queryKey: ["results", "ai-batches", projectId] }),
     qc.invalidateQueries({ queryKey: ["results", "feedback-needs", projectId] }),
     qc.invalidateQueries({ queryKey: ["results", "school-analysis", projectId, schoolId] }),
+    qc.invalidateQueries({ queryKey: ["results", "ai-status-by-school", projectId] }),
   ]);
 
   // Save this school's finished feedback jobs, so they don't wait for someone to open Skill Analysis.

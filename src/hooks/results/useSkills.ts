@@ -41,10 +41,11 @@ export async function callFeedback<T>(body: Record<string, unknown>): Promise<T>
   return data as T;
 }
 
-/** `enrollmentIds` limits the job to exactly those students (the "Try again" path). */
-export const submitFeedback = (projectId: string, schoolId?: string | null, enrollmentIds?: string[]) =>
+/** `enrollmentIds` limits the job to exactly those students (the "Try again" path). `rewrite` (superadmin only) also redoes up-to-date feedback. */
+export const submitFeedback = (projectId: string, schoolId?: string | null, enrollmentIds?: string[], rewrite?: boolean) =>
   callFeedback<SubmitResult>({
     action: "submit", projectId, ...(schoolId ? { schoolId } : {}), ...(enrollmentIds && enrollmentIds.length > 0 ? { enrollmentIds } : {}),
+    ...(rewrite ? { rewrite: true } : {}),
   });
 export const batchStatus = (batchId: string) => callFeedback<StatusResult>({ action: "status", batchId });
 export const collectBatch = (batchId: string) => callFeedback<CollectResult>({ action: "collect", batchId });
@@ -117,6 +118,27 @@ export function useFeedbackNeeds(projectId?: string, schoolId?: string | null) {
       let needing = 0;
       for (const v of st.values()) if (!v.has || v.outdated) needing++;
       return { scored: st.size, needing };
+    },
+  });
+}
+
+export interface AiSchoolStatus { school_id: string; scored: number; with_feedback: number; has_analysis: boolean; analysis_outdated: boolean }
+
+/** Per school: students with up-to-date feedback, and the school analysis state (the AI column on School Results). */
+export function useAiStatusBySchool(projectId?: string) {
+  return useQuery({
+    queryKey: ["results", "ai-status-by-school", projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const out = new Map<string, AiSchoolStatus>();
+      for (let from = 0;; from += PAGE) {
+        const { data, error } = await supabase.rpc("results_ai_status_by_school", { p_project_id: projectId! }).range(from, from + PAGE - 1);
+        if (error) throw friendlyError(error, "We could not check the AI analysis status.");
+        const rows = (data ?? []) as AiSchoolStatus[];
+        for (const r of rows) out.set(r.school_id, r);
+        if (rows.length < PAGE) break;
+      }
+      return out;
     },
   });
 }

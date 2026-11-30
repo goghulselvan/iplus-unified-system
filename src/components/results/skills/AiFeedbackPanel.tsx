@@ -9,6 +9,9 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ProgressPanel } from "@/components/results/ProgressPanel";
+import { RerunAllButton } from "@/components/results/skills/RerunAllButton";
+import { useAuth } from "@/hooks/useAuth";
+import { useSchoolSummary } from "@/hooks/results/useResultsReads";
 import { supabase } from "@/integrations/supabase/client";
 import { collectBatch, submitFeedback, useAiBatches, useFeedbackNeeds, type AiBatchRow } from "@/hooks/results/useSkills";
 import { feedbackStage, jobsNeedingRetry, latestFailedJobs, percentOf, retryLabel, summariseBatches } from "@/lib/results/skillProgress";
@@ -47,6 +50,9 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
   const { data: batches, isError } = useAiBatches(projectId);
   const { data: needs } = useFeedbackNeeds(projectId, null);
+  const isSuperadmin = useAuth().profile?.role === "superadmin";
+  const { data: schoolRows } = useSchoolSummary(isSuperadmin ? projectId : undefined);
+  const evaluatedSchools = (schoolRows ?? []).filter((s) => Number(s.evaluated) > 0);
   const [confirm, setConfirm] = useState(false);
   const [failedIds, setFailedIds] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState<{ done: number; total: number } | null>(null);
@@ -59,6 +65,7 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
   const refresh = () => Promise.all([
     qc.invalidateQueries({ queryKey: ["results", "ai-batches", projectId] }),
     qc.invalidateQueries({ queryKey: ["results", "feedback-needs", projectId] }),
+    qc.invalidateQueries({ queryKey: ["results", "ai-status-by-school", projectId] }),
   ]);
 
   const submit = useMutation({
@@ -110,6 +117,9 @@ export function AiFeedbackPanel({ projectId }: { projectId: string }) {
             <Sparkles className="mr-2 h-4 w-4" aria-hidden="true" />
             {needs && needs.needing > 0 ? `Generate AI feedback for ${needs.needing.toLocaleString("en-IN")} students` : "Generate AI feedback for all schools"}
           </Button>
+        )}
+        {isSuperadmin && needs && needs.scored > 0 && (
+          <RerunAllButton projectId={projectId} students={needs.scored} schools={evaluatedSchools} busy={working} />
         )}
       </div>
 

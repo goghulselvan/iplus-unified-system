@@ -8441,6 +8441,16 @@ export type Database = {
         Args: { p_enrollment_id: string }
         Returns: string
       }
+      results_ai_status_by_school: {
+        Args: { p_project_id: string }
+        Returns: {
+          analysis_outdated: boolean
+          has_analysis: boolean
+          school_id: string
+          scored: number
+          with_feedback: number
+        }[]
+      }
       results_feedback_status: {
         Args: { p_project_id: string; p_school_id?: string }
         Returns: {

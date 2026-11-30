@@ -60,7 +60,19 @@ async function pagedScores(db: Db, projectId: string, schoolId: string | null, c
 
 const RUNNING_MSG = "Feedback is already being written for this school. Please wait for it to finish.";
 
-async function submit(db: Db, projectId: string, schoolId: string | null, only: Set<string> | null) {
+/** The signed-in user's id from the JWT (already verified by the role check), for created_by. */
+const callerId = (authHeader: string): string | null => {
+  try {
+    const part = authHeader.replace(/^Bearer\s+/i, "").split(".")[1];
+    const sub = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/"))).sub;
+    return typeof sub === "string" ? sub : null;
+  } catch {
+    return null;
+  }
+};
+
+// `rewrite` (superadmin only) includes students whose feedback is already up to date.
+async function submit(db: Db, projectId: string, schoolId: string | null, only: Set<string> | null, rewrite: boolean, by: string | null) {
   const headers = apiHeaders();
 
   // ONE bulk call (paged because PostgREST caps rows per response): only students with no
@@ -68,7 +80,7 @@ async function submit(db: Db, projectId: string, schoolId: string | null, only: 
   const rows: BulkSkillRow[] = [];
   for (let from = 0;; from += PAGE) {
     const { data, error } = await db
-      .rpc("results_bulk_student_skills", { p_project_id: projectId, p_school_id: schoolId, p_only_needing_feedback: true })
+      .rpc("results_bulk_student_skills", { p_project_id: projectId, p_school_id: schoolId, p_only_needing_feedback: !rewrite })
       .range(from, from + PAGE - 1);
     if (error) throw new Fail(502, "We could not work out the skills. Please try again.");
     rows.push(...(data ?? []));
@@ -87,7 +99,7 @@ async function submit(db: Db, projectId: string, schoolId: string | null, only: 
   // Reserve the slot first so a double click never pays for the same students twice.
   const { data: row, error: insErr } = await admin.from("result_ai_batches").insert({
     project_id: projectId, school_id: schoolId, kind: "student_feedback",
-    status: "submitted", total: inputs.length, succeeded: 0, errored: 0,
+    status: "submitted", total: inputs.length, succeeded: 0, errored: 0, created_by: by,
   }).select("id").single();
   if (insErr) {
     if (insErr.code === "23505") throw new Fail(409, RUNNING_MSG);
@@ -113,6 +125,7 @@ async function submit(db: Db, projectId: string, schoolId: string | null, only: 
     await markFailed(why);
     throw e instanceof Fail ? e : new Fail(502, why);
   }
+  console.log(JSON.stringify({ submitted: row.id, projectId, schoolId, students: inputs.length, rewrite, by }));
   return { batches: [row.id], batchId: row.id, total: inputs.length, ...(remaining > 0 ? { remaining } : {}),
     ...(remaining > 0 ? { warning: `${remaining} more students are waiting. Click again once this job has finished.` } : {}) };
 }
@@ -241,7 +254,7 @@ async function collect(db: Db, batchId: unknown) {
 
 // ---- school analysis ------------------------------------------------------
 
-async function school(db: Db, projectId: string, schoolId: string) {
+async function school(db: Db, projectId: string, schoolId: string, by: string | null) {
   const headers = apiHeaders();
   const mine = await pagedScores(db, projectId, schoolId, "enrollment_id, class_code, olympiad_code, percentage, state_code");
   if (mine.length === 0) throw new Fail(422, "This school has no results to analyse yet.");
@@ -295,7 +308,7 @@ async function school(db: Db, projectId: string, schoolId: string) {
     if (e instanceof Fail) throw e;
     throw new Fail(502, "The AI could not be reached. Please try again in a minute.");
   }
-  console.log(JSON.stringify({ schoolId, model: msg?.model, usage: msg?.usage }));
+  console.log(JSON.stringify({ schoolId, by, model: msg?.model, usage: msg?.usage }));
   if (msg?.stop_reason === "refusal") throw new Fail(502, "The AI declined to write this analysis.");
   if (msg?.stop_reason === "max_tokens") throw new Fail(502, "The AI's answer was cut off. Please try again.");
   // deno-lint-ignore no-explicit-any
@@ -334,7 +347,7 @@ serve(async (req: Request): Promise<Response> => {
     if (roleError) return json({ error: "We could not check your permissions. Please sign in again." }, 401);
     if (allowed !== true) return json({ error: "You don't have permission to write feedback." }, 403);
 
-    let body: { action?: unknown; projectId?: unknown; schoolId?: unknown; batchId?: unknown; enrollmentIds?: unknown };
+    let body: { action?: unknown; projectId?: unknown; schoolId?: unknown; batchId?: unknown; enrollmentIds?: unknown; rewrite?: unknown };
     try {
       body = await req.json();
     } catch {
@@ -353,7 +366,12 @@ serve(async (req: Request): Promise<Response> => {
           }
           only = new Set((body.enrollmentIds as string[]).map((x) => x.toLowerCase()));
         }
-        return json(await submit(db, body.projectId as string, (body.schoolId as string | null | undefined) ?? null, only));
+        const rewrite = body.rewrite === true;
+        if (rewrite) {
+          const { data: superadmin, error: saError } = await db.rpc("is_superadmin");
+          if (saError || superadmin !== true) return json({ error: "Only a superadmin can rewrite feedback that is already up to date." }, 403);
+        }
+        return json(await submit(db, body.projectId as string, (body.schoolId as string | null | undefined) ?? null, only, rewrite, callerId(authHeader)));
       }
       case "status":
         return json(await status(db, body.batchId));
@@ -361,7 +379,7 @@ serve(async (req: Request): Promise<Response> => {
         return json(await collect(db, body.batchId));
       case "school": {
         if (!uuid(body.projectId) || !uuid(body.schoolId)) return json({ error: "Please choose a project and a school." }, 422);
-        return json(await school(db, body.projectId as string, body.schoolId as string));
+        return json(await school(db, body.projectId as string, body.schoolId as string, callerId(authHeader)));
       }
       default:
         return json({ error: "That action is not recognised." }, 422);

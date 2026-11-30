@@ -9,6 +9,9 @@ let batches: unknown[] = [];
 let needs: { scored: number; needing: number } | undefined = { scored: 10, needing: 10 };
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+let role = "manager";
+vi.mock("@/hooks/useAuth", () => ({ useAuth: () => ({ profile: { role } }) }));
+vi.mock("@/hooks/results/useResultsReads", () => ({ useSchoolSummary: () => ({ data: [{ school_id: "s1", school_name: "A", evaluated: 13 }] }) }));
 vi.mock("@/hooks/results/useSkills", () => ({
   collectBatch: (...a: unknown[]) => collect(...a),
   submitFeedback: (...a: unknown[]) => submit(...a),
@@ -54,5 +57,20 @@ describe("AiFeedbackPanel when everyone is done", () => {
     needs = { scored: 931, needing: 13 };
     render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
     expect(screen.getByRole("button", { name: /Generate AI feedback for 13 students/ })).toBeTruthy();
+  });
+});
+
+describe("Rerun analysis button", () => {
+  it("is shown only to a superadmin, even when everyone is done", () => {
+    batches = [];
+    needs = { scored: 931, needing: 0 };
+    role = "manager";
+    render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
+    expect(screen.queryByRole("button", { name: /Rerun analysis/ })).toBeNull();
+    cleanup();
+    role = "superadmin";
+    render(<QueryClientProvider client={new QueryClient()}><AiFeedbackPanel projectId="p" /></QueryClientProvider>);
+    expect(screen.getByRole("button", { name: /Rerun analysis/ })).toBeTruthy();
+    role = "manager";
   });
 });
