@@ -1,9 +1,9 @@
-import { Sparkles, Users } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { submitFeedback, useFeedbackNeeds, useSchoolAnalysis, writeSchoolAnalysis } from "@/hooks/results/useSkills";
-import { useAiRefresh, useSchoolFeedbackJobs } from "@/hooks/results/useAiCollect";
+import { useSchoolAnalysis, writeSchoolAnalysis } from "@/hooks/results/useSkills";
+import { useAiRefresh } from "@/hooks/results/useAiCollect";
 import { useSchoolRun } from "@/lib/results/schoolAnalysisRun";
 import { DoneTick, RunAgainButton } from "./AiButtons";
 
@@ -39,38 +39,4 @@ export function SchoolAnalysisRun({ projectId, schoolId, evaluated }: Props) {
     );
   }
   return <Button type="button" className="min-h-11" disabled={isLoading} onClick={() => run.mutate()}>{icon}Run school AI analysis</Button>;
-}
-
-/** Student feedback for this school's students: only those without up-to-date feedback; once all are done, a confirmed "Run again". */
-export function SchoolStudentsRun({ projectId, schoolId, evaluated }: Props) {
-  const { data: needs, isLoading } = useFeedbackNeeds(projectId, schoolId);
-  const { writing, refresh } = useSchoolFeedbackJobs(projectId, schoolId);
-  const run = useMutation({
-    mutationFn: (rewrite: boolean) => submitFeedback(projectId, schoolId, undefined, rewrite),
-    onSuccess: async (r) => {
-      toast.success(r.total === 0 ? (r.message ?? "Every student here already has up-to-date feedback.")
-        : `Claude has started writing feedback for ${r.total.toLocaleString("en-IN")} students. You can leave this page and come back.`);
-      await refresh();
-    },
-    onError: async (e: Error) => { toast.error(e.message); await refresh(); },
-  });
-  const icon = <Users className="mr-2 h-4 w-4" aria-hidden="true" />;
-
-  if (evaluated === 0) return <NotYet icon={icon} label="Run student AI analysis" />;
-  if (run.isPending || writing) return <Button type="button" className="min-h-11" disabled>{icon}Student analysis is being written</Button>;
-  if (needs && needs.scored > 0 && needs.needing === 0) {
-    return (
-      <div className="flex flex-wrap items-center gap-3">
-        <DoneTick>Student analysis done ({needs.scored})</DoneTick>
-        <RunAgainButton title="Write every student's analysis again?"
-          description={`All ${needs.scored} evaluated students here already have up-to-date analysis. Writing it again replaces it for all of them and uses AI credits.`}
-          onConfirm={() => run.mutate(true)} />
-      </div>
-    );
-  }
-  return (
-    <Button type="button" className="min-h-11" disabled={isLoading || !needs} onClick={() => run.mutate(false)}>
-      {icon}{needs ? `Run student AI analysis (${needs.needing} of ${needs.scored})` : "Run student AI analysis"}
-    </Button>
-  );
 }

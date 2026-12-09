@@ -356,25 +356,10 @@ serve(async (req: Request): Promise<Response> => {
     const uuid = (v: unknown) => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
 
     switch (body.action) {
-      case "submit": {
-        if (!uuid(body.projectId)) return json({ error: "Please choose a project." }, 422);
-        if (body.schoolId != null && !uuid(body.schoolId)) return json({ error: "Please choose a valid school." }, 422);
-        let only: Set<string> | null = null;
-        if (body.enrollmentIds != null) {
-          if (!Array.isArray(body.enrollmentIds) || !body.enrollmentIds.every(uuid)) {
-            return json({ error: "The list of students was not valid." }, 422);
-          }
-          only = new Set((body.enrollmentIds as string[]).map((x) => x.toLowerCase()));
-        }
-        // Rewriting up-to-date feedback for one school or chosen students is a manager's "Run again";
-        // rewriting every student in the project is superadmin only.
-        const rewrite = body.rewrite === true;
-        if (rewrite && body.schoolId == null && only == null) {
-          const { data: superadmin, error: saError } = await db.rpc("is_superadmin");
-          if (saError || superadmin !== true) return json({ error: "Only a superadmin can rewrite every student's analysis." }, 403);
-        }
-        return json(await submit(db, body.projectId as string, (body.schoolId as string | null | undefined) ?? null, only, rewrite, callerId(authHeader)));
-      }
+      case "submit":
+        // Student analysis was replaced by the Skill Analysis Report (results-report-text) on 2026-12-09; refusing it
+        // here means no screen, old tab or direct call can spend credits on it by mistake.
+        return json({ error: "Student AI analysis has been replaced by the Skill Analysis Reports. Use Prepare reports on the school page." }, 410);
       case "status":
         return json(await status(db, body.batchId));
       case "collect":

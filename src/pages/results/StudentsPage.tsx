@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useResultsProject } from "@/hooks/results/useResultsProject";
-import { AiFeedbackPanel } from "@/components/results/skills/AiFeedbackPanel";
+import { AllSchoolsReportRun } from "@/components/results/exports/AllSchoolsReportRun";
 import { useClasses, usePapers, useSlotTemplates } from "@/hooks/results/usePapers";
 import { PAGE_SIZE, useRestoreResult, useSchoolSearch, useStudentList, type SchoolOption, type StudentListRow } from "@/hooks/results/useEvaluations";
 import { OLYMPIAD_NAMES, CLASS_ORDER, type OlympiadCode } from "@/lib/results/paperRules";
@@ -62,7 +62,7 @@ export default function StudentsPage() {
 
   return (
     <div className="space-y-4">
-      <AiFeedbackPanel projectId={project.id} />
+      <AllSchoolsReportRun projectId={project.id} />
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         <div className="relative space-y-1.5">
           <Label htmlFor="school-search" className="text-sm">School</Label>

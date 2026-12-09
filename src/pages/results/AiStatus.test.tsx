@@ -9,13 +9,13 @@ const st = (o: Partial<{ scored: number; with_feedback: number; has_analysis: bo
 afterEach(() => cleanup());
 
 describe("AiStatus column", () => {
-  it("shows Done only when all students and the school analysis are current", () => {
-    render(<AiStatus st={st({})} />);
+  it("shows Done when the school analysis is current (student analysis no longer counted)", () => {
+    render(<AiStatus st={st({ with_feedback: 0 })} />);
     expect(screen.getByText("Done")).toBeTruthy();
   });
-  it("shows how many students are done and the school analysis state", () => {
+  it("shows the school analysis state when it is missing", () => {
     render(<AiStatus st={st({ with_feedback: 8, has_analysis: false })} />);
-    expect(screen.getByText(/8 of 13 students/)).toBeTruthy();
+    expect(screen.queryByText(/of 13 students/)).toBeNull();
     expect(screen.getByText("School analysis: not yet")).toBeTruthy();
   });
   it("is not Done when the school analysis is outdated", () => {

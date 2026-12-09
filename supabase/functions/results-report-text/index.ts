@@ -1,6 +1,6 @@
 // Writes the Skill Analysis Report sentences with Claude Sonnet 5.5 through the Message Batches API (half price).
 // Actions: prepare (one school), collect (one school's open job), status (one school), report_data (one school, for the
-// PDF generator), sweep (all complete schools;
+// PDF generator), prepare_all (manager: start the all-schools run on the server), sweep (all complete schools;
 // service role only, called by the night cron and the 15-minute collector). Names never leave our servers.
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.55.0";
@@ -307,29 +307,41 @@ async function reportData(db: Db, projectId: string, schoolId: string) {
 
 // ---- sweep ----------------------------------------------------------------
 
+/** One sweep fits in about 2 minutes. When time runs out with work left (and this run got something done), it starts
+ *  the next sweep through the database (results_report_call), so a run over every school finishes on the server by itself. */
 async function sweep(db: Db, projectId: string, mode: "full" | "collect") {
   const started = Date.now();
   const done: Db[] = [];
+  let outOfTime = false, progress = 0;
   const { data: open } = await db.from("result_report_batches").select("*").eq("project_id", projectId).eq("status", "submitted");
   for (const job of open ?? []) {
-    if (Date.now() - started > SWEEP_BUDGET_MS) break;
-    try { done.push({ school: job.school_id, ...(await collect(db, job)) }); } catch (e) { done.push({ school: job.school_id, error: String(e) }); }
+    if (Date.now() - started > SWEEP_BUDGET_MS) { outOfTime = true; break; }
+    try {
+      const r = await collect(db, job);
+      if (r.status !== "writing" || "saved" in r) progress++;
+      done.push({ school: job.school_id, ...r });
+    } catch (e) { done.push({ school: job.school_id, error: String(e) }); }
   }
   if (mode === "full") {
     const { data: ready, error } = await db.rpc("results_report_ready_schools", { p_project: projectId });
     if (error) throw new Fail(502, "We could not list the schools.");
     const busy = new Set((open ?? []).map((j: Db) => j.school_id));
     for (const s of ready ?? []) {
-      if (Date.now() - started > SWEEP_BUDGET_MS) break;
       if (busy.has(s.school_id)) continue;
+      if (Date.now() - started > SWEEP_BUDGET_MS) { outOfTime = true; break; }
       try {
         const r = await prepare(db, projectId, s.school_id, null);
-        if (r.total) done.push({ school: s.school_id, prepared: r.total });
+        if (r.total) { done.push({ school: s.school_id, prepared: r.total }); progress++; }
       } catch (e) { done.push({ school: s.school_id, error: String(e) }); }
     }
   }
-  console.log(JSON.stringify({ sweep: mode, projectId, results: done.length }));
-  return { mode, results: done };
+  const chained = outOfTime && progress > 0;
+  if (chained) {
+    const { error } = await db.rpc("results_report_call", { p_action: mode === "full" ? "sweep" : "collect_all" });
+    if (error) console.error(JSON.stringify({ sweepChainFailed: error.message }));
+  }
+  console.log(JSON.stringify({ sweep: mode, projectId, results: done.length, chained }));
+  return { mode, results: done, chained };
 }
 
 // ---- http -----------------------------------------------------------------
@@ -357,6 +369,13 @@ serve(async (req) => {
       const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: authHeader } } });
       const { data: allowed, error: roleError } = await user.rpc("is_manager_or_superadmin");
       if (roleError || allowed !== true) throw new Fail(403, "Only managers can prepare reports.");
+    }
+    if (action === "prepare_all") {
+      // Starts the same run as the 10 pm sweep, on the server; the caller can close the page.
+      const { error } = await admin.rpc("results_report_call", { p_action: "sweep" });
+      if (error) throw new Fail(502, "We could not start the run. Please try again.");
+      console.log(JSON.stringify({ prepareAll: projectId, by: jwtPayload(authHeader)?.sub ?? null }));
+      return json({ started: true });
     }
     if (typeof schoolId !== "string" || !schoolId) throw new Fail(422, "Please choose a school.");
     const db = admin;

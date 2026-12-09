@@ -13,7 +13,6 @@ vi.mock("@/hooks/results/useResultsReads", () => ({ useSchoolSummary: () => ({ d
 vi.mock("@/hooks/results/useSkills", () => ({
   writeSchoolAnalysis: (...a: unknown[]) => write(...a),
   useAiStatusBySchool: () => ({ data: status }),
-  useAiBatches: () => ({ data: [] }),
 }));
 
 const st = (id: string, o: object) => [id, { school_id: id, scored: 10, with_feedback: 0, has_analysis: false, analysis_outdated: false, ...o }] as const;

@@ -37,17 +37,12 @@ export function VsState({ avg, stateAvg }: { avg: number | null; stateAvg: numbe
   );
 }
 
-/** AI column: a tick when every evaluated student has fresh feedback and the school analysis is current. */
+/** AI column: the school analysis (student report text is shown on each school's page). */
 export function AiStatus({ st }: { st?: AiSchoolStatus }) {
   if (!st || st.scored === 0) return <span className="text-muted-foreground">—</span>;
-  if (st.with_feedback === st.scored && st.has_analysis && !st.analysis_outdated)
+  if (st.has_analysis && !st.analysis_outdated)
     return <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-green-800"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />Done</span>;
-  return (
-    <span className="whitespace-nowrap">
-      {st.with_feedback} of {st.scored} students
-      <span className="block text-muted-foreground">School analysis: {!st.has_analysis ? "not yet" : st.analysis_outdated ? "outdated" : "done"}</span>
-    </span>
-  );
+  return <span className="whitespace-nowrap">School analysis: {!st.has_analysis ? "not yet" : "outdated"}</span>;
 }
 
 export default function SchoolResultsPage() {
@@ -110,7 +105,7 @@ export default function SchoolResultsPage() {
               <TableHead className="text-right">Pending</TableHead>
               {head("avg", "Average %", true)}
               {head("vs", "Compared with state", true)}
-              <TableHead>AI analysis</TableHead>
+              <TableHead>School analysis</TableHead>
               <TableHead>Released</TableHead>
             </TableRow>
           </TableHeader>

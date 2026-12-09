@@ -23,6 +23,8 @@ export interface ReportStatus { papers: number; ready: number; needsReview: numb
 export const reportStatus = (projectId: string, schoolId: string) => callReport<ReportStatus>({ action: "status", projectId, schoolId });
 export const prepareReports = (projectId: string, schoolId: string) =>
   callReport<{ total: number; message?: string }>({ action: "prepare", projectId, schoolId });
+/** Starts the all-schools run on the server (same as the 10 pm sweep); returns straight away. */
+export const prepareAllReports = (projectId: string) => callReport<{ started: boolean }>({ action: "prepare_all", projectId });
 /** Asks for any finished AI job to be collected now (the 15-minute job does the same). */
 export const collectReports = (projectId: string, schoolId: string) =>
   callReport<{ status: string }>({ action: "collect", projectId, schoolId });

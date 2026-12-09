@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SchoolExports } from "@/components/results/exports/SchoolExports";
 import { SchoolAnalysisCard } from "@/components/results/skills/SchoolAnalysisCard";
-import { SchoolAnalysisRun, SchoolStudentsRun } from "@/components/results/skills/SchoolAiRun";
+import { SchoolAnalysisRun } from "@/components/results/skills/SchoolAiRun";
 import { ReevaluateSchoolCard } from "@/components/results/ReevaluateSchoolCard";
 import { useAuth } from "@/hooks/useAuth";
 import { useResultsProject } from "@/hooks/results/useResultsProject";
@@ -65,7 +65,6 @@ export default function SchoolResultDetailPage() {
           {school.released && <Badge variant="outline" className="text-sm">Released</Badge>}
           {school.resend_flag && <Badge variant="outline" className="border-amber-600 bg-amber-50 text-sm text-amber-950">Resend needed</Badge>}
           <div className="ml-auto flex flex-wrap items-center gap-3">
-            <SchoolStudentsRun projectId={project!.id} schoolId={school.school_id} evaluated={Number(school.evaluated)} />
             <SchoolAnalysisRun projectId={project!.id} schoolId={school.school_id} evaluated={Number(school.evaluated)} />
           </div>
         </div>
