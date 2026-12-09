@@ -29,6 +29,11 @@ const PAGE = 1000;
 const MAX_ATTEMPT = 2; // retries of failed students before they are marked for review
 const RETRY_RANK_SHIFT = 7; // a retry uses different openers and picks
 const SWEEP_BUDGET_MS = 110_000;
+const SWEEP_MAX_SCHOOLS = 20; // schools prepared per run before handing on (keeps each run inside the compute limit)
+const SWEEP_MAX_COLLECTS = 15; // finished school jobs saved per run before handing on
+
+// During one sweep, papers and "% of all takers right" are worked out once per base paper and reused for every school.
+let sweepCache: { papers: Map<string, Question[]>; pct: Map<string, Map<number, number>> } | null = null;
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -75,7 +80,17 @@ async function paged<T>(make: (from: number, to: number) => Promise<{ data: T[] 
 const loadRows = (db: Db, projectId: string, schoolId: string) =>
   paged<InputRow>((f, t) => db.rpc("results_report_inputs", { p_project: projectId, p_school: schoolId }).range(f, t), "the students");
 
-async function loadPapers(db: Db, bases: string[]): Promise<Map<string, Question[]>> {
+async function loadPapers(db: Db, allBases: string[]): Promise<Map<string, Question[]>> {
+  const cached = sweepCache?.papers;
+  const bases = cached ? allBases.filter((b) => !cached.has(b)) : allBases;
+  const out = await loadPapersNow(db, bases);
+  if (!cached) return out;
+  for (const [k, v] of out) cached.set(k, v);
+  return new Map(allBases.filter((b) => cached.has(b)).map((b) => [b, cached.get(b)!]));
+}
+
+async function loadPapersNow(db: Db, bases: string[]): Promise<Map<string, Question[]>> {
+  if (bases.length === 0) return new Map();
   const rows = await paged<Db>((f, t) => db.from("questions")
     .select("paper_id, question_number, correct_answer, also_correct, is_grace, report_skill, skill_description")
     .in("paper_id", bases).order("paper_id").order("question_number").range(f, t), "the questions");
@@ -91,8 +106,18 @@ async function loadPapers(db: Db, bases: string[]): Promise<Map<string, Question
 }
 
 /** % of ALL takers of each base paper (every school, linked Slot 2 papers included) who got each question right. */
-async function loadPct(db: Db, papers: Map<string, Question[]>): Promise<Map<string, Map<number, number>>> {
+async function loadPct(db: Db, allPapers: Map<string, Question[]>): Promise<Map<string, Map<number, number>>> {
+  const cached = sweepCache?.pct;
+  const papers = cached ? new Map([...allPapers].filter(([b]) => !cached.has(b))) : allPapers;
+  const out = await loadPctNow(db, papers);
+  if (!cached) return out;
+  for (const [k, v] of out) cached.set(k, v);
+  return new Map([...allPapers.keys()].filter((b) => cached.has(b)).map((b) => [b, cached.get(b)!]));
+}
+
+async function loadPctNow(db: Db, papers: Map<string, Question[]>): Promise<Map<string, Map<number, number>>> {
   const bases = [...papers.keys()];
+  if (bases.length === 0) return new Map();
   const { data: ps, error } = await db.from("question_papers").select("id, linked_from_paper_id")
     .or(`id.in.(${bases.join(",")}),linked_from_paper_id.in.(${bases.join(",")})`).is("deleted_at", null);
   if (error) throw new Fail(502, "We could not load the papers. Please try again.");
@@ -312,28 +337,34 @@ async function reportData(db: Db, projectId: string, schoolId: string) {
 async function sweep(db: Db, projectId: string, mode: "full" | "collect") {
   const started = Date.now();
   const done: Db[] = [];
-  let outOfTime = false, progress = 0;
-  const { data: open } = await db.from("result_report_batches").select("*").eq("project_id", projectId).eq("status", "submitted");
-  for (const job of open ?? []) {
-    if (Date.now() - started > SWEEP_BUDGET_MS) { outOfTime = true; break; }
-    try {
-      const r = await collect(db, job);
-      if (r.status !== "writing" || "saved" in r) progress++;
-      done.push({ school: job.school_id, ...r });
-    } catch (e) { done.push({ school: job.school_id, error: String(e) }); }
-  }
-  if (mode === "full") {
-    const { data: ready, error } = await db.rpc("results_report_ready_schools", { p_project: projectId });
-    if (error) throw new Fail(502, "We could not list the schools.");
-    const busy = new Set((open ?? []).map((j: Db) => j.school_id));
-    for (const s of ready ?? []) {
-      if (busy.has(s.school_id)) continue;
-      if (Date.now() - started > SWEEP_BUDGET_MS) { outOfTime = true; break; }
+  let outOfTime = false, progress = 0, prepared = 0, saved = 0;
+  const full = () => Date.now() - started > SWEEP_BUDGET_MS;
+  sweepCache = { papers: new Map(), pct: new Map() };
+  try {
+    const { data: open } = await db.from("result_report_batches").select("*").eq("project_id", projectId).eq("status", "submitted");
+    for (const job of open ?? []) {
+      if (full() || saved >= SWEEP_MAX_COLLECTS) { outOfTime = true; break; }
       try {
-        const r = await prepare(db, projectId, s.school_id, null);
-        if (r.total) { done.push({ school: s.school_id, prepared: r.total }); progress++; }
-      } catch (e) { done.push({ school: s.school_id, error: String(e) }); }
+        const r = await collect(db, job);
+        if (r.status !== "writing" || "saved" in r) { progress++; saved++; }
+        done.push({ school: job.school_id, ...r });
+      } catch (e) { done.push({ school: job.school_id, error: String(e) }); }
     }
+    if (mode === "full" && !outOfTime) {
+      const { data: ready, error } = await db.rpc("results_report_ready_schools", { p_project: projectId });
+      if (error) throw new Fail(502, "We could not list the schools.");
+      const busy = new Set((open ?? []).map((j: Db) => j.school_id));
+      for (const s of ready ?? []) {
+        if (busy.has(s.school_id)) continue;
+        if (full() || prepared >= SWEEP_MAX_SCHOOLS) { outOfTime = true; break; }
+        try {
+          const r = await prepare(db, projectId, s.school_id, null);
+          if (r.total) { done.push({ school: s.school_id, prepared: r.total }); progress++; prepared++; }
+        } catch (e) { done.push({ school: s.school_id, error: String(e) }); }
+      }
+    }
+  } finally {
+    sweepCache = null;
   }
   const chained = outOfTime && progress > 0;
   if (chained) {

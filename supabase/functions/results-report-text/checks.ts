@@ -4,7 +4,7 @@ import type { ReportText } from "./prompt.ts";
 
 const CAPS: Record<string, number> = { one_line: 140, best: 260, next: 260, does_well: 230, next_step: 200 };
 const PRONOUNS = /\b(he|she|his|her|hers|him|himself|herself)\b/i;
-const BANNED = /\b(mistakes?|wrong|failed|fail|lost|weak|poor)\b/i;
+const BANNED = /\b(mistakes?|wrong|failed|fail|lost|weak(er|est|ness)?|poor)\b/i;
 const NUMBERS = /\d+\s*(%|percent|out of|\/\s*\d)|\b\d+ of \d+\b/i;
 const STRONG = new Set(["Secure", "Advanced"]);
 const qnums = (t: string) => [...t.matchAll(/Q(\d+)/g)].map((m) => Number(m[1]));
@@ -80,6 +80,19 @@ export function check(inputText: string, out: ReportText): string[] {
   if (op) {
     for (const [field, o] of [["best", op[1]], ["next", op[2]]] as const) {
       if (!out[field].startsWith(o)) issues.push(`${field}: does not start with '${o}'`);
+    }
+  }
+  // "Most students found it hard" may only describe questions the input tagged that way.
+  const hard = new Set([...inputText.matchAll(/Q(\d+) [^;\n]*?\(most found it hard\)/g)].map((m) => Number(m[1])));
+  for (const [field, t] of texts) {
+    for (const m of t.matchAll(/(most|many) students found (it |them )?(hard|difficult|tricky)/gi)) {
+      const before = t.slice(0, m.index);
+      const clause = before.slice(Math.max(before.lastIndexOf(". "), before.lastIndexOf("; ")) + 1);
+      const qs = qnums(clause);
+      if (!qs.length) continue;
+      const near = /\bboth\b|questions/i.test(t.slice(Math.max(0, (m.index ?? 0) - 25), m.index)) ? qs : [qs[qs.length - 1]];
+      const wrong = near.filter((q) => !hard.has(q));
+      if (wrong.length) issues.push(`${field}: calls ${wrong.map((q) => `Q${q}`).join(", ")} hard, but it is not one of the questions most students found hard`);
     }
   }
   const allt = texts.map(([, t]) => t).join(" ").toLowerCase();

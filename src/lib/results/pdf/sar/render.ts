@@ -552,7 +552,7 @@ function page4(p: Painter, m: Model): number {
 const SQUEEZE: [number, number][] = [[1, 1], [0.85, 1], [0.7, 1], [0.55, 1], [0.55, 0.94], [0.45, 0.88], [0.4, 0.82]];
 
 /** Draws page `n` (1-4) of one student at the current origin; squeezes spacing (then type) until it fits. */
-export function drawPage(doc: jsPDF, n: 1 | 2 | 3 | 4, m: Model, a: Assets): { squeezed: boolean } {
+export function drawPage(doc: jsPDF, n: 1 | 2 | 3 | 4, m: Model, a: Assets): { squeezed: boolean; level: number; fits: boolean } {
   const footText = n === 1 ? "Levels come from the questions in this one paper, written at school. They are a guide to support learning, not a final judgement."
     : n === 2 ? "Each question is counted under the one main skill it tests. “Most students found it hard” is worked out from how all students answered that question."
       : n === 3 ? `One sample question per concept, starting with the concepts that will make the biggest difference. “Well done” marks a hard question ${m.first} got right.`
@@ -571,25 +571,26 @@ export function drawPage(doc: jsPDF, n: 1 | 2 | 3 | 4, m: Model, a: Assets): { s
     const maxWell = m.concepts.length ? 2 : 3;
     let wd: QCard[] = [];
     for (const w of m.wellDone.slice(0, maxWell)) if (fits(cs, [...wd, w])) wd = [...wd, w];
-    for (const [k, fs] of SQUEEZE) {
+    for (const [i, [k, fs]] of SQUEEZE.entries()) {
       const p = new Painter(doc, true, k, fs);
-      if (run(p, cs, wd) <= footer(p, n, footText, false) || k === SQUEEZE[SQUEEZE.length - 1][0]) {
+      const fits = run(p, cs, wd) <= footer(p, n, footText, false);
+      if (fits || i === SQUEEZE.length - 1) {
         const q = new Painter(doc, false, k, fs);
         footer(q, n, footText, false);
         run(q, cs, wd);
-        return { squeezed: k < 1 };
+        return { squeezed: k < 1, level: i, fits };
       }
     }
   }
-  for (const [k, fs] of SQUEEZE) {
+  for (const [i, [k, fs]] of SQUEEZE.entries()) {
     const p = new Painter(doc, true, k, fs);
-    const last = k === SQUEEZE[SQUEEZE.length - 1][0] && fs === SQUEEZE[SQUEEZE.length - 1][1];
-    if (run(p) <= footer(p, n, footText, legendOn) || last) {
+    const fits = run(p) <= footer(p, n, footText, legendOn);
+    if (fits || i === SQUEEZE.length - 1) {
       const q = new Painter(doc, false, k, fs);
       footer(q, n, footText, legendOn);
       run(q);
-      return { squeezed: k < 1 };
+      return { squeezed: k < 1, level: i, fits };
     }
   }
-  return { squeezed: true };
+  return { squeezed: true, level: SQUEEZE.length - 1, fits: false };
 }
