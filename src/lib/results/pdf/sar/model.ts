@@ -251,9 +251,12 @@ export function buildModel(s: SarStudent): Model {
   const trackQs = [...new Set([...builds, third].flatMap((k) => redo(k)).concat(concepts.map((c) => c.n)))].slice(0, 4).sort((a, b) => a - b);
   const talk = [...new Set([...builds.map((k) => tips(k).talk), `Which ${subject} question was the most fun to solve?`])].slice(0, 3);
   const lowCh = [...chapterStats].sort((a, b) => (b.qs.length >= MIN_Q ? 1 : 0) - (a.qs.length >= MIN_Q ? 1 : 0) || a.share - b.share).slice(0, 2).map((x) => x.c);
-  const book = `${BOOK_SUBJECT[s.olympiadCode] ?? subject} Plus Olympiad Book, Class ${classNum}`;
-  const practise = lowCh.length === 2 ? `${book}: the **${lowCh[0]}** and **${lowCh[1]}** chapters. Ask the school for a copy.`
-    : lowCh.length === 1 ? `${book}: the **${lowCh[0]}** chapter. Ask the school for a copy.` : `${book}. Ask the school for a copy.`;
+  // Topics only, no book chapter numbers: the book is the recommendation (Goghul 12-09).
+  const book = `**iPlus ${BOOK_SUBJECT[s.olympiadCode] ?? subject} Plus Olympiad Book** for Class ${classNum}`;
+  const topics = lowCh.length === 2 ? `**${lowCh[0]}** and **${lowCh[1]}**` : lowCh.length === 1 ? `**${lowCh[0]}**` : "";
+  const practise = topics
+    ? `The ${book} has practice questions on ${topics} and every other topic in this paper. Ask the school for a copy.`
+    : `The ${book} has practice questions on every topic in this paper. Ask the school for a copy.`;
 
   return {
     name, first, subject, classNum, schoolName: clean(s.schoolName), roll: s.roll,
