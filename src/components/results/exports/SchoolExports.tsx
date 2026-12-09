@@ -8,17 +8,18 @@ import {
 } from "@/components/ui/alert-dialog";
 import { ProgressPanel } from "@/components/results/ProgressPanel";
 import type { ClassOlympiadRow, RankRow, SchoolSummaryRow } from "@/hooks/results/useResultsReads";
-import { fetchFeedback, fetchSchoolAnalysis } from "@/hooks/results/useSkills";
+import { fetchSchoolAnalysis } from "@/hooks/results/useSkills";
 import { generateSchoolRanking, generateSchoolSummary, lossyText } from "@/lib/results/pdf";
 import { fetchSchoolRankRows, fileSafe, olympiadName } from "@/lib/results/pdfData";
-import { scoreSheetJob, skillReportJob, type MakeWrap, type SchoolZipContext, type ZipJob } from "@/lib/results/schoolZipInputs";
+import { scoreSheetJob, type MakeWrap, type SchoolZipContext, type ZipJob } from "@/lib/results/schoolZipInputs";
+import { SkillAnalysisReports } from "./SkillAnalysisReports";
 import { streamZipParts, zipPartName } from "@/lib/results/zipParts";
 import { downloadBlob } from "@/lib/results/downloadBlob";
 import { exportStage, percentOf } from "@/lib/results/skillProgress";
 import { formatReg } from "@/lib/results/regNumber";
 
-type Kind = "ranking" | "scoreZip" | "skillZip";
-interface Pending { kind: Kind; rows: RankRow[]; lossy: string[]; outdated: number }
+type Kind = "ranking" | "scoreZip";
+interface Pending { kind: Kind; rows: RankRow[]; lossy: string[] }
 class Cancelled extends Error {}
 
 const yieldToUi = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -87,16 +88,11 @@ export function SchoolExports({ projectId, school, groups }: { projectId: string
     const rows = await fetchSchoolRankRows(projectId, school.school_id, combos);
     if (rows.length === 0) throw new Error("This school has no evaluated students to make files for.");
     const lossy = rows.filter((r) => lossyText(r.student_name)).map((r) => r.student_name);
-    let outdated = 0;
-    if (kind === "skillZip") {
-      const fb = await fetchFeedback(rows.map((r) => r.enrollment_id), { projectId, schoolId: school.school_id });
-      outdated = [...fb.values()].filter((f) => f.outdated).length;
-    }
-    if (lossy.length > 0 || outdated > 0) { setPending({ kind, rows, lossy, outdated }); return; }
+    if (lossy.length > 0) { setPending({ kind, rows, lossy }); return; }
     await run(kind, rows);
   });
 
-  const run = (kind: Kind, rows: RankRow[]) => (kind === "ranking" ? rankingPdf(rows) : kind === "scoreZip" ? scoreZip(rows) : skillZip(rows));
+  const run = (kind: Kind, rows: RankRow[]) => (kind === "ranking" ? rankingPdf(rows) : scoreZip(rows));
 
   const rankingPdf = async (rows: RankRow[]) => {
     setProgress({ stage: "Making the school ranking", percent: 50 });
@@ -146,14 +142,6 @@ export function SchoolExports({ projectId, school, groups }: { projectId: string
     await zipRun(job.inputs.length, "score sheets", "Score sheets", job);
   };
 
-  const skillZip = async (rows: RankRow[]) => {
-    setProgress({ stage: "Getting skills and feedback ready", percent: 0 });
-    const total = { n: rows.length };
-    const job = await skillReportJob(ctx, rows, wrapper(total, "skill reports"));
-    total.n = job.inputs.length;
-    await zipRun(job.inputs.length, "skill reports", "Skill reports", job);
-  };
-
   const disabled = !!busy;
   const btn = (label: string, Icon: typeof Download, onClick: () => void, off = false) => (
     <Button type="button" variant="outline" className="min-h-11" disabled={disabled || off} onClick={onClick}>
@@ -167,9 +155,9 @@ export function SchoolExports({ projectId, school, groups }: { projectId: string
         {btn("School summary PDF", FileText, summaryPdf, noResults)}
         {btn("School ranking PDF", ListOrdered, () => prepare("ranking"), noResults)}
         {btn("Score-sheet zip", Archive, () => prepare("scoreZip"), noResults)}
-        {btn("Skill-report zip", Archive, () => prepare("skillZip"), noResults)}
       </div>
       {noResults && <p className="text-sm text-muted-foreground">These files are available once this school has evaluated students.</p>}
+      <SkillAnalysisReports projectId={projectId} school={school} groups={groups} />
       {busy && progress && <ProgressPanel stage={progress.stage} percent={progress.percent} detail={progress.detail} onCancel={cancellable ? () => { cancel.current = true; } : undefined} />}
 
       {skipped && !busy && (
@@ -192,9 +180,6 @@ export function SchoolExports({ projectId, school, groups }: { projectId: string
                     </ul>
                     {pending.lossy.length > 10 && <p className="text-sm">and {pending.lossy.length - 10} more.</p>}
                   </div>
-                )}
-                {pending && pending.outdated > 0 && (
-                  <p>{pending.outdated} {pending.outdated === 1 ? "student's" : "students'"} AI feedback is out of date because the score changed. Their reports will show skills only. Regenerate the feedback on the Skill Analysis page to include it.</p>
                 )}
               </div>
             </AlertDialogDescription>

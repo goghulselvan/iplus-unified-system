@@ -4,6 +4,7 @@ import { SchoolExports } from "./SchoolExports";
 
 const gate: { release: () => void } = { release: () => {} };
 
+vi.mock("./SkillAnalysisReports", () => ({ SkillAnalysisReports: () => null }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() } }));
 vi.mock("@/hooks/results/useSkills", () => ({
   fetchFeedback: async () => new Map(), fetchSchoolAnalysis: async () => null, fetchSchoolSkills: async () => new Map(),
