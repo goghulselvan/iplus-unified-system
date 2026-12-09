@@ -6,7 +6,9 @@ import { check, varietyRewrites } from "./checks.ts";
 const cases = JSON.parse(await Deno.readTextFile(new URL("./check_fixtures.json", import.meta.url)));
 
 Deno.test("check reports the same issues as the reference checker", () => {
-  for (const c of cases) assertEquals(check(c.input, c.out), c.expected);
+  // One deliberate change since: the modest-praise word check no longer looks at next / next_step.
+  const praiseInNext = /^(next|.+\.next_step): '.+' with modest praise level$/;
+  for (const c of cases) assertEquals(check(c.input, c.out), c.expected.filter((x: string) => !praiseInNext.test(x)));
 });
 
 Deno.test("varietyRewrites flags the later classmate sharing an identical sentence", () => {

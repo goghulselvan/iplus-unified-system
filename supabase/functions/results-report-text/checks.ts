@@ -66,7 +66,8 @@ export function check(inputText: string, out: ReportText): string[] {
     }
   }
   if (inputText.includes("Praise level: modest")) {
-    for (const [field, t] of texts) {
+    // Praise fields only: a next step names quiz topics ("the maximum strength of the Lok Sabha"), not praise.
+    for (const [field, t] of texts.filter(([f]) => !/(^next|\.next_step)$/.test(f))) {
       const m = t.match(/\b(excellent|outstanding|strong|strength|strongest|impressive)\b/i);
       if (m) issues.push(`${field}: '${m[0]}' with modest praise level`);
     }
