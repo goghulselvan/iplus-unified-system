@@ -34,3 +34,12 @@ Deno.test("varietyRewrites flags the later classmate sharing an identical senten
   ]);
   assertEquals([...r], ["b"]);
 });
+
+Deno.test("his/her about a named person is allowed, about the child is not", () => {
+  const out = (ns: string) => ({ one_line: "x", best: "b", next: "n", skills: [{ skill: "Connecting facts", does_well: "", next_step: ns }] });
+  const flagged = (ns: string) => check("", out(ns)).some((i) => i.includes("pronoun"));
+  assertEquals(flagged("Look again at Sarojini Naidu and her title (Q29)."), false);
+  assertEquals(flagged("Next, practise why Ashoka changed his path (Q23)."), false);
+  assertEquals(flagged("Next, {NAME} should check her answers (Q5)."), true);
+  assertEquals(flagged("She did well on Q5."), true);
+});

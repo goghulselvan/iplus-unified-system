@@ -7,6 +7,17 @@ const PRONOUNS = /\b(he|she|his|her|hers|him|himself|herself)\b/i;
 const BANNED = /\b(mistakes?|wrong|failed|fail|lost|weak(er|est|ness)?|poor)\b/i;
 const NUMBERS = /\d+\s*(%|percent|out of|\/\s*\d)|\b\d+ of \d+\b/i;
 const STRONG = new Set(["Secure", "Advanced"]);
+/** A he/she/his/her that is about the child. One right after a named person ("Sarojini Naidu and her title",
+ *  "why Ashoka changed his path") is about that person and is allowed. */
+function childPronoun(t: string): string | null {
+  const words = [...t.matchAll(/\S+/g)].map((w) => ({ w: w[0], at: w.index!, start: w.index === 0 || /[.!?:]\s*$/.test(t.slice(0, w.index)) }));
+  for (const m of t.matchAll(new RegExp(PRONOUNS.source, "gi"))) {
+    const before = words.filter((w) => w.at < m.index!).slice(-4);
+    const named = before.some((w) => /^[A-Z][a-z]/.test(w.w) && !w.start && !w.w.includes("{NAME}"));
+    if (!named) return m[0];
+  }
+  return null;
+}
 const qnums = (t: string) => [...t.matchAll(/Q(\d+)/g)].map((m) => Number(m[1]));
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -44,7 +55,7 @@ export function check(inputText: string, out: ReportText): string[] {
   for (const [field, t] of texts) {
     const cap = CAPS[field.split(".").pop()!];
     if (t.length > cap) issues.push(`${field}: ${t.length} chars > ${cap}`);
-    const p = t.match(PRONOUNS); if (p) issues.push(`${field}: pronoun '${p[0]}'`);
+    const p = childPronoun(t); if (p) issues.push(`${field}: pronoun '${p}'`);
     const b = t.match(BANNED); if (b) issues.push(`${field}: banned word '${b[0]}'`);
     const n = t.match(NUMBERS); if (n) issues.push(`${field}: number/score '${n[0]}'`);
   }
